@@ -144,6 +144,10 @@ T = {
         "auc_sub": "Average <b>₹{avg}/kg</b> ({chg} vs market) · last {n} auctions",
         "auc_head": ("Date", "Lots", "Sold%", "Avg", "Max", "Min"),
         "auc_none": "No auctions found for this name.",
+        "latest_mine": "📋 <b>Latest auction of each auctioneer on your ⭐ shortlist</b>",
+        "latest_all": "📋 <b>Latest auction of every auctioneer</b>",
+        "latest_legend": "Newest first · kg arrived / sold · prices in ₹/kg",
+        "latest_btn_all": "Show all auctioneers", "latest_btn_mine": "⭐ Only my shortlist",
         "auc_search_none": "No auctioneer matches “{q}”. Tap ⭐ Auctioneers to pick from the list.",
         "vs_market": "vs market avg",
         "best_max": "Best max/kg",
@@ -155,7 +159,8 @@ T = {
         "help": (
             "🤖 <b>Cardamom auction bot</b>\n\n"
             "/today – today's auctions\n"
-            "/latest – the last auction day in full\n"
+            "/latest – last auction of each ⭐ auctioneer (/latest all – everyone)\n"
+            "/day – the last auction day in full\n"
             "Results come by themselves at 2 PM and 7 PM. Tap ☰ Menu for everything.\n"
             "/week – last 7 days\n"
             "/month – last 30 days\n"
@@ -218,6 +223,10 @@ T = {
         "auc_sub": "ശരാശരി <b>₹{avg}/കി.ഗ്രാം</b> (വിപണിയെക്കാൾ {chg}) · അവസാന {n} ലേലം",
         "auc_head": ("Date", "Lots", "Sold%", "Avg", "Max", "Min"),
         "auc_none": "ഈ പേരിൽ ലേലമൊന്നുമില്ല.",
+        "latest_mine": "📋 <b>നിങ്ങളുടെ ⭐ പട്ടികയിലെ ഓരോ ലേലക്കാരന്റെയും അവസാന ലേലം</b>",
+        "latest_all": "📋 <b>എല്ലാ ലേലക്കാരുടെയും അവസാന ലേലം</b>",
+        "latest_legend": "പുതിയത് ആദ്യം · Lots = ലോട്ട് · Arrived = എത്തിയ കി.ഗ്രാം · Sold = വിറ്റ കി.ഗ്രാം · Max = കൂടിയ വില · Min = കുറഞ്ഞ വില · Avg = ശരാശരി (₹/കി.ഗ്രാം)",
+        "latest_btn_all": "എല്ലാ ലേലക്കാരും", "latest_btn_mine": "⭐ എന്റെ പട്ടിക മാത്രം",
         "auc_search_none": "“{q}” എന്ന പേരിൽ ലേലക്കാരില്ല. ⭐ ലേലക്കാർ ബട്ടൺ തൊട്ട് പട്ടികയിൽ നിന്ന് തിരഞ്ഞെടുക്കുക.",
         "vs_market": "വിപണി ശരാശരിയെക്കാൾ",
         "best_max": "കൂടിയ വില",
@@ -229,7 +238,8 @@ T = {
         "help": (
             "🤖 <b>ഏലം ലേലം ബോട്ട്</b>\n\n"
             "/today – ഇന്നത്തെ ലേലങ്ങൾ\n"
-            "/latest – അവസാന ലേല ദിവസം മുഴുവൻ\n"
+            "/latest – ⭐ ലേലക്കാരുടെ അവസാന ലേലം (/latest all – എല്ലാവരും)\n"
+            "/day – അവസാന ലേല ദിവസം മുഴുവൻ\n"
             "ഫലം ദിവസവും ഉച്ചയ്ക്ക് 2-നും വൈകിട്ട് 7-നും തനിയെ വരും. എല്ലാം ☰ മെനുവിൽ.\n"
             "/week – കഴിഞ്ഞ 7 ദിവസം\n"
             "/month – കഴിഞ്ഞ 30 ദിവസം\n"
@@ -618,6 +628,28 @@ def auctioneer_message(all_rows, name, n=10, lang="en", stars=()):
     L.append("<pre>" + table + "\n\n" + summary + "</pre>")
     L.append(f"<i>{t(lang, 'auc_legend')}</i>")
     return "\n".join(L)
+
+
+def latest_message(all_rows, names, lang="en", stars=(), everyone=False):
+    """The most recent auction of each auctioneer in `names`, newest first (like the archive table)."""
+    last = {}
+    for r in all_rows:  # rows are in date order, so the last one wins
+        if r["name"] in names:
+            last[r["name"]] = r
+    rows = sorted(last.values(), key=lambda r: (r["date"], r["avgprice"]), reverse=True)
+    head1, head2 = ("Lots", "Arrived", "Sold"), ("Max", "Min", "Avg")
+    cards = []
+    for i, r in enumerate(rows, 1):
+        d = datetime.strptime(r["date"], "%Y-%m-%d").strftime("%d-%m-%Y")
+        v1 = (n0(r["no_of_lots"]), n0(r["total_qty_arrived"]), n0(r["qty_sold"]))
+        v2 = (n0(r["maxprice"]), n0(r["minprice"]), n0(r["avgprice"]))
+        line = lambda xs: "   " + "".join(f"{x:>9}" for x in xs)
+        cards.append("\n".join([
+            f"{i}. {d}  {short(r['name'])}{' *' if r['name'] in stars and everyone else ''}",
+            line(head1), line(v1), line(head2), line(v2),
+        ]))
+    title = t(lang, "latest_all" if everyone else "latest_mine")
+    return "\n".join([title, "<pre>" + esc("\n\n".join(cards)) + "</pre>", f"<i>{t(lang, 'latest_legend')}</i>"])
 
 
 def dashboard_json(all_rows):
