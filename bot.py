@@ -395,6 +395,24 @@ def code_changed():
     return git("diff", "--quiet", "HEAD", "origin/main", "--", *CODE_FILES).returncode == 1
 
 
+def start_next_run():
+    """On GitHub: queue the next run now, so the bot does not wait for the timer
+    (GitHub often skips scheduled runs). It starts as soon as this one ends."""
+    token, repo = os.environ.get("GITHUB_TOKEN"), os.environ.get("GITHUB_REPOSITORY")
+    if not (os.environ.get("GITHUB_ACTIONS") and token and repo):
+        return
+    url = f"https://api.github.com/repos/{repo}/actions/workflows/auction.yml/dispatches"
+    req = urllib.request.Request(url, data=json.dumps({"ref": "main"}).encode(), method="POST", headers={
+        "Authorization": f"Bearer {token}",
+        "Accept": "application/vnd.github+json",
+    })
+    try:
+        urllib.request.urlopen(req, timeout=30).close()
+        print("Queued the next run")
+    except Exception as e:
+        print("Could not queue the next run (the timer will start one):", e)
+
+
 def fetch_or_keep(rows):
     try:
         return A.fetch()
@@ -465,6 +483,7 @@ def listen(minutes):
         save_state(state)
         write_dashboard(rows)
         push_state()
+        start_next_run()
 
 
 def main():

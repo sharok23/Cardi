@@ -5,11 +5,13 @@ name: Cardamom auction bot
 # The timer below only makes sure a new run is always waiting to take over.
 on:
   schedule:
-    - cron: "*/30 * * * *"
+    # Off the hour and half hour: GitHub drops many scheduled runs at :00 / :30.
+    - cron: "7,37 * * * *"
   workflow_dispatch: {}
 
 permissions:
   contents: write
+  actions: write   # lets each run queue the next one
 
 concurrency:
   group: auction
@@ -28,6 +30,7 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GITHUB_TOKEN: ${{ github.token }}
           ALERT_ABOVE: ${{ vars.ALERT_ABOVE }}
           ALERT_BELOW: ${{ vars.ALERT_BELOW }}
         run: |
