@@ -11,8 +11,9 @@ Spices Board of India, sent to Telegram, plus a dashboard. Free to run.
   2 PM and 7 PM, one after 7 PM.
 - **Price alert:** a separate 🚨 message when an auction's average price is above or
   below the prices you set.
-- **Instant replies:** the bot stays connected and answers at once. Commands (also buttons):
-  `/today` `/week` `/month` `/year` `/from 01-11-2026 30-11-2026` `/report` `/report 365` `/help`
+- **Instant replies:** the bot stays connected and answers at once. Tap **☰ Menu** for
+  every option, or type: `/today` (today's auctions only) `/latest` (last auction day in full)
+  `/week` `/month` `/year` `/from 01-11-2026 30-11-2026` `/report` `/report 365` `/help`
 - **⭐ Auctioneers:** tap a name to see its last 10 / 25 / 50 auctions in a table
   (lots, sold %, average and highest price) and how it compares with the market.
   Your ⭐ shortlist (starts with MAS, KCPMC and Spice More, Kumily) is shown first and

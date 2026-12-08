@@ -49,13 +49,26 @@ LANG_WORDS = {
 AUC_WORDS = {"/auctioneers", "/auctioneer", "/a", "auctioneers", "⭐ auctioneers", "⭐ ലേലക്കാർ", "ലേലക്കാർ"}
 
 
+MENU_WORDS = {"☰ menu", "☰ മെനു", "menu", "/menu", "/start"}
+
+
 def keyboard(lang):
-    auc = "⭐ ലേലക്കാർ" if lang == "ml" else "⭐ Auctioneers"
+    """The one button under the message box."""
     return json.dumps({
-        "keyboard": [["/today", "/week", "/month"], [auc, "/report", "/help"], ["English", "മലയാളം"]],
+        "keyboard": [["☰ മെനു" if lang == "ml" else "☰ Menu"]],
         "resize_keyboard": True,
         "is_persistent": True,
     })
+
+
+def menu_buttons(lang):
+    m = lambda k, cmd: (A.t(lang, k), "m:" + cmd)
+    return [
+        [m("m_today", "/today"), m("m_latest", "/latest")],
+        [m("m_week", "/week"), m("m_month", "/month"), m("m_year", "/year")],
+        [m("m_auc", "/auctioneers"), m("m_report", "/report")],
+        [("English", "m:/english"), ("മലയാളം", "m:/malayalam"), m("m_help", "/help")],
+    ]
 
 
 # ---------- Telegram ----------
@@ -142,6 +155,10 @@ def detail_buttons(name, n, state, lang, open_=False):
     ]
 
 
+def key_of(text):
+    return text.strip().lower().split("@")[0]
+
+
 def answer(rows, text, state):
     """Reply to a typed command: (text, inline buttons or None)."""
     lang = state.get("lang", "en")
@@ -151,8 +168,12 @@ def answer(rows, text, state):
     cmd = words[0].lower().split("@")[0]
     latest = max(r["date"] for r in rows)
     today = datetime.now(IST).date()
-    if cmd in ("/today", "/latest"):
+    if cmd == "/today":
+        return A.today_message(rows, str(today), lang, stars(state)), None
+    if cmd == "/latest":
         return A.day_message(rows, latest, lang, stars(state)), None
+    if key_of(text) in MENU_WORDS:
+        return A.t(lang, "menu"), menu_buttons(lang)
     periods = {"/week": 7, "/month": 30, "/year": 365}
     if cmd in periods:
         n = periods[cmd]
@@ -217,7 +238,12 @@ def handle_update(u, rows, state, my_chat):
         q = u["callback_query"]
         if str((q.get("message") or {}).get("chat", {}).get("id")) != my_chat:
             return
-        text, buttons, notice, mode = on_button(rows, q.get("data", ""), state)
+        data = q.get("data", "")
+        if data.startswith("m:"):  # a ☰ Menu choice: same as typing the command
+            telegram("answerCallbackQuery", callback_query_id=q["id"])
+            on_text(data[2:], rows, state, my_chat)
+            return
+        text, buttons, notice, mode = on_button(rows, data, state)
         telegram("answerCallbackQuery", callback_query_id=q["id"], text=notice)
         where = {"chat_id": my_chat, "message_id": q["message"]["message_id"]}
         if mode == "buttons":
@@ -234,15 +260,19 @@ def handle_update(u, rows, state, my_chat):
     if str(msg.get("chat", {}).get("id")) != my_chat:
         print("Ignored a message from another chat (check TELEGRAM_CHAT_ID)")
         return
-    text = msg.get("text", "").strip()
-    key = text.lower().split("@")[0]
+    on_text(msg.get("text", "").strip(), rows, state, my_chat)
+
+
+def on_text(text, rows, state, my_chat):
+    key = key_of(text)
     if key in LANG_WORDS:
         state["lang"] = lang = LANG_WORDS[key]
-        send(A.t(lang, "lang_set") + "\n\n" + A.t(lang, "help"), my_chat, lang)
+        send(A.t(lang, "lang_set"), my_chat, lang)  # also relabels the ☰ Menu button
+        send(A.t(lang, "menu"), my_chat, lang, menu_buttons(lang))
         print("Language:", lang)
-    elif text.startswith("/") or key in ("hi", "hello", "help") or key in AUC_WORDS:
+    elif text.startswith("/") or key in ("hi", "hello", "help") or key in AUC_WORDS or key in MENU_WORDS:
         reply, buttons = answer(rows, text, state)
-        send(reply, my_chat, lang, buttons)
+        send(reply, my_chat, state.get("lang", "en"), buttons)
         print("Answered:", text)
     else:
         print("Ignored text that is not a command")

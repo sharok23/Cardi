@@ -128,6 +128,12 @@ T = {
         "months": "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(),
         "bad_dates": "Please write dates like: /from 01-11-2026 30-11-2026",
         "lang_set": "✅ Language: English",
+        "today_title": "📅 <b>Today – {d}</b>",
+        "today_sub": "{n} auction(s), best average first · prices in ₹/kg",
+        "no_today": "📭 <b>No auction happened today</b> ({d}).\n\nLast auction day: <b>{last}</b> – tap ☰ Menu → 📋 Latest.",
+        "menu": "☰ <b>Menu</b> – choose what to see",
+        "m_today": "📅 Today", "m_latest": "📋 Latest", "m_week": "7 days", "m_month": "30 days",
+        "m_year": "1 year", "m_report": "🏅 Report card", "m_auc": "⭐ Auctioneers", "m_help": "❓ Help",
         "update_2pm": "🕑 2 PM update", "update_7pm": "🕖 7 PM update",
         "pick": "⭐ <b>Auctioneers</b>\nTap a name to see its past auctions. ⭐ = your shortlist.",
         "auc_title": "🏷 <b>{name}</b>",
@@ -144,8 +150,9 @@ T = {
         "auc_legend": "Prices in ₹/kg · newest first",
         "help": (
             "🤖 <b>Cardamom auction bot</b>\n\n"
-            "/today – latest auction day\n"
-            "Results come by themselves at 2 PM and 7 PM.\n"
+            "/today – today's auctions\n"
+            "/latest – the last auction day in full\n"
+            "Results come by themselves at 2 PM and 7 PM. Tap ☰ Menu for everything.\n"
             "/week – last 7 days\n"
             "/month – last 30 days\n"
             "/year – last 365 days\n"
@@ -191,6 +198,12 @@ T = {
         "months": "ജനു ഫെബ്രു മാർച്ച് ഏപ്രി മേയ് ജൂൺ ജൂലൈ ഓഗ സെപ്റ്റ ഒക്ടോ നവം ഡിസം".split(),
         "bad_dates": "തീയതി ഇങ്ങനെ എഴുതുക: /from 01-11-2026 30-11-2026",
         "lang_set": "✅ ഭാഷ: മലയാളം",
+        "today_title": "📅 <b>ഇന്ന് – {d}</b>",
+        "today_sub": "{n} ലേലം, ശരാശരി വില പ്രകാരം · വില ₹/കി.ഗ്രാം",
+        "no_today": "📭 <b>ഇന്ന് ലേലം നടന്നില്ല</b> ({d}).\n\nഅവസാന ലേല ദിവസം: <b>{last}</b> – ☰ മെനു → 📋 അവസാനത്തേത്.",
+        "menu": "☰ <b>മെനു</b> – എന്ത് കാണണം?",
+        "m_today": "📅 ഇന്ന്", "m_latest": "📋 അവസാനത്തേത്", "m_week": "7 ദിവസം", "m_month": "30 ദിവസം",
+        "m_year": "1 വർഷം", "m_report": "🏅 റിപ്പോർട്ട്", "m_auc": "⭐ ലേലക്കാർ", "m_help": "❓ സഹായം",
         "update_2pm": "🕑 ഉച്ചയ്ക്ക് 2 മണി", "update_7pm": "🕖 വൈകിട്ട് 7 മണി",
         "pick": "⭐ <b>ലേലക്കാർ</b>\nപഴയ ലേലങ്ങൾ കാണാൻ പേരിൽ തൊടുക. ⭐ = നിങ്ങളുടെ പട്ടിക.",
         "auc_title": "🏷 <b>{name}</b>",
@@ -207,8 +220,9 @@ T = {
         "auc_legend": "വില ₹/കി.ഗ്രാം · പുതിയത് ആദ്യം · Date = തീയതി · Lots = ലോട്ട് · Sold% = വിറ്റ % · Avg = ശരാശരി · Max = കൂടിയ വില · Min = കുറഞ്ഞ വില",
         "help": (
             "🤖 <b>ഏലം ലേലം ബോട്ട്</b>\n\n"
-            "/today – അവസാന ലേല ദിവസം\n"
-            "ഫലം ദിവസവും ഉച്ചയ്ക്ക് 2-നും വൈകിട്ട് 7-നും തനിയെ വരും.\n"
+            "/today – ഇന്നത്തെ ലേലങ്ങൾ\n"
+            "/latest – അവസാന ലേല ദിവസം മുഴുവൻ\n"
+            "ഫലം ദിവസവും ഉച്ചയ്ക്ക് 2-നും വൈകിട്ട് 7-നും തനിയെ വരും. എല്ലാം ☰ മെനുവിൽ.\n"
             "/week – കഴിഞ്ഞ 7 ദിവസം\n"
             "/month – കഴിഞ്ഞ 30 ദിവസം\n"
             "/year – കഴിഞ്ഞ 365 ദിവസം\n"
@@ -362,18 +376,37 @@ def day_message(all_rows, day, lang="en", stars=(), note=""):
     L.append("")
 
     L.append(t(lang, "all"))
-    ordered = sorted(rows, key=lambda r: -r["avgprice"])
+    L.append(auction_table(all_rows, day, lang, stars))
+    return "\n".join(L)
+
+
+def auction_table(all_rows, day, lang="en", stars=()):
+    """Every auction of one day, best average first: table + numbered names."""
+    rows = sorted((r for r in all_rows if r["date"] == day), key=lambda r: -r["avgprice"])
+    earlier = [r for r in all_rows if r["date"] < day]
     body = []
-    for i, r in enumerate(ordered, 1):
+    for i, r in enumerate(rows, 1):
         last = [e for e in earlier if e["name"] == r["name"]]
         pct = 100 * r["qty_sold"] / r["total_qty_arrived"] if r["total_qty_arrived"] else 0
         body.append((str(i), n0(r["no_of_lots"]), f"{pct:.0f}%", n0(r["avgprice"]), n0(r["maxprice"]),
                      n0(r["minprice"]), change(r["avgprice"] - last[-1]["avgprice"]) if last else "-"))
-    L.append(row_table(t(lang, "rank_day_head"), body))
-    L.append(f"<i>{t(lang, 'legend_day')}</i>")
-    L.append(name_list([r["name"] for r in ordered], stars, details=[
-        f"{n0(r['qty_sold'])} / {n0(r['total_qty_arrived'])} kg" for r in ordered]))
-    return "\n".join(L)
+    return "\n".join([
+        row_table(t(lang, "rank_day_head"), body),
+        f"<i>{t(lang, 'legend_day')}</i>",
+        name_list([r["name"] for r in rows], stars,
+                  details=[f"{n0(r['qty_sold'])} / {n0(r['total_qty_arrived'])} kg" for r in rows]),
+    ])
+
+
+def today_message(all_rows, today, lang="en", stars=()):
+    """/today: only today's auctions; says so when there was none."""
+    rows = [r for r in all_rows if r["date"] == today]
+    if not rows:
+        last = max(r["date"] for r in all_rows)
+        return t(lang, "no_today").format(d=nice_date(today, lang), last=nice_date(last, lang))
+    return "\n".join([t(lang, "today_title").format(d=nice_date(today, lang)),
+                      t(lang, "today_sub").format(n=len(rows)), "",
+                      auction_table(all_rows, today, lang, stars)])
 
 
 def alert_message(all_rows, day, above, below, lang="en"):
