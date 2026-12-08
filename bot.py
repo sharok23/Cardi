@@ -90,7 +90,7 @@ def send(text, chat_id, lang="en", buttons=None):
     for i, p in enumerate(parts):
         markup = keyboard(lang)
         if buttons and i == len(parts) - 1:
-            markup = json.dumps({"inline_keyboard": [[{"text": l, "callback_data": d} for l, d in row] for row in buttons]})
+            markup = inline(buttons)
         res = telegram("sendMessage", chat_id=chat_id, text=p, parse_mode="HTML", reply_markup=markup)
         if not res.get("ok"):
             raise RuntimeError(f"Telegram error: {res}")
@@ -124,13 +124,16 @@ def picker(rows, state):
     return [btns[i:i + 2] for i in range(0, len(btns), 2)]
 
 
-def detail_buttons(name, n, state, lang):
+def detail_buttons(name, n, state, lang, open_=False):
+    """Under an auctioneer: one ⚙️ Options button, or the options themselves."""
     c = code(name)
+    if not open_:
+        return [[(A.t(lang, "btn_options"), f"o:{c}:{n}")]]
     fav = name in stars(state)
     return [
         [(A.t(lang, "btn_last").format(n=x), f"a:{c}:{x}") for x in (10, 25, 50) if x != n],
         [(A.t(lang, "btn_remove" if fav else "btn_add"), f"s:{c}:{n}")],
-        [(A.t(lang, "btn_back"), "list")],
+        [(A.t(lang, "btn_back"), "list"), (A.t(lang, "btn_close"), f"c:{c}:{n}")],
     ]
 
 
@@ -172,13 +175,19 @@ def answer(rows, text, state):
 
 
 def on_button(rows, data, state):
-    """Reply to a tapped inline button: (text, buttons, short notice)."""
+    """Reply to a tapped inline button.
+
+    Returns (text, buttons, notice, mode): mode "new" sends a new message,
+    "edit" replaces the tapped message, "buttons" changes only its buttons.
+    """
     lang = state.get("lang", "en")
     kind, c, size = (data.split(":") + ["", ""])[:3]
     name = next((n for n in A.auctioneer_names(rows, days=36500) if code(n) == c), None)
-    if kind not in ("a", "s") or not name:
-        return A.t(lang, "pick"), picker(rows, state), ""
+    if kind not in ("a", "s", "o", "c") or not name:
+        return A.t(lang, "pick"), picker(rows, state), "", "new"
     n = int(size) if size.isdigit() else 10
+    if kind in ("o", "c"):  # open / hide the options
+        return None, detail_buttons(name, n, state, lang, open_=kind == "o"), "", "buttons"
     notice = ""
     if kind == "s":  # add to / remove from shortlist
         fav = stars(state)
@@ -188,7 +197,12 @@ def on_button(rows, data, state):
         else:
             fav.append(name)
             notice = A.t(lang, "added")
-    return A.auctioneer_message(rows, name, n, lang, stars(state)), detail_buttons(name, n, state, lang), notice
+    mode = "new" if kind == "a" and not size else "edit"  # from the list: new message
+    return A.auctioneer_message(rows, name, n, lang, stars(state)), detail_buttons(name, n, state, lang), notice, mode
+
+
+def inline(buttons):
+    return json.dumps({"inline_keyboard": [[{"text": l, "callback_data": d} for l, d in row] for row in buttons]})
 
 
 def handle_update(u, rows, state, my_chat):
@@ -198,9 +212,17 @@ def handle_update(u, rows, state, my_chat):
         q = u["callback_query"]
         if str((q.get("message") or {}).get("chat", {}).get("id")) != my_chat:
             return
-        text, buttons, notice = on_button(rows, q.get("data", ""), state)
+        text, buttons, notice, mode = on_button(rows, q.get("data", ""), state)
         telegram("answerCallbackQuery", callback_query_id=q["id"], text=notice)
-        send(text, my_chat, lang, buttons)
+        where = {"chat_id": my_chat, "message_id": q["message"]["message_id"]}
+        if mode == "buttons":
+            telegram("editMessageReplyMarkup", reply_markup=inline(buttons), **where)
+        elif mode == "edit" and len(text) < 4000:
+            res = telegram("editMessageText", text=text, parse_mode="HTML", reply_markup=inline(buttons), **where)
+            if not res.get("ok") and "not modified" not in str(res):
+                send(text, my_chat, lang, buttons)
+        else:
+            send(text, my_chat, lang, buttons)
         print("Button:", q.get("data"))
         return
     msg = u.get("message") or {}

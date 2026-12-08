@@ -103,7 +103,9 @@ T = {
         "vs_day": "vs {d}", "vs_last": "vs its last",
         "top": "🏆 <b>Top of the day</b>",
         "most_lots": "📦 Most lots", "highest": "🔝 Highest price", "best_avg": "⭐ Best average",
-        "all": "📋 <b>All auctions</b> (prices in ₹/kg)",
+        "all": "📋 <b>Auctions, best average first</b>",
+        "rank_day_head": ("#", "Lots", "Sold%", "Avg", "Max", "Min", "Chg"),
+        "legend_day": "Prices in ₹/kg · Chg = avg vs that auctioneer's last auction · kg = sold / arrived",
         "alert_title": "🚨 <b>Price alert – {d}</b>",
         "above": "above", "below": "below",
         "period_none": "No auctions in this period.",
@@ -129,17 +131,17 @@ T = {
         "update_2pm": "🕑 2 PM update", "update_7pm": "🕖 7 PM update",
         "pick": "⭐ <b>Auctioneers</b>\nTap a name to see its past auctions. ⭐ = your shortlist.",
         "auc_title": "🏷 <b>{name}</b>",
-        "auc_sub": "Last {n} auctions · prices in ₹/kg",
-        "auc_head": ("Date", "Lots", "Sold%", "Avg", "Max"),
+        "auc_sub": "Average <b>₹{avg}/kg</b> ({chg} vs market) · last {n} auctions",
+        "auc_head": ("Date", "Lots", "Sold%", "Avg", "Max", "Min"),
         "auc_none": "No auctions found for this name.",
         "auc_search_none": "No auctioneer matches “{q}”. Tap ⭐ Auctioneers to pick from the list.",
         "vs_market": "vs market avg",
         "best_max": "Best max/kg",
         "avg_lots": "Lots/auction",
         "btn_last": "Last {n}",
-        "btn_add": "⭐ Add to shortlist", "btn_remove": "✖ Remove from shortlist", "btn_back": "« All auctioneers",
+        "btn_add": "⭐ Add to shortlist", "btn_remove": "✖ Remove from shortlist", "btn_back": "« All auctioneers", "btn_options": "⚙️ Options", "btn_close": "▲ Hide options",
         "added": "⭐ Added to your shortlist", "removed": "Removed from your shortlist",
-        "auc_legend": "",
+        "auc_legend": "Prices in ₹/kg · newest first",
         "help": (
             "🤖 <b>Cardamom auction bot</b>\n\n"
             "/today – latest auction day\n"
@@ -164,7 +166,9 @@ T = {
         "vs_day": "{d}-നെക്കാൾ", "vs_last": "മുൻ ലേലത്തെക്കാൾ",
         "top": "🏆 <b>ഇന്നത്തെ മുന്നിൽ</b>",
         "most_lots": "📦 കൂടുതൽ ലോട്ട്", "highest": "🔝 കൂടിയ വില", "best_avg": "⭐ മികച്ച ശരാശരി",
-        "all": "📋 <b>എല്ലാ ലേലങ്ങളും</b> (വില ₹/കി.ഗ്രാം)",
+        "all": "📋 <b>ലേലങ്ങൾ, ശരാശരി വില പ്രകാരം</b>",
+        "rank_day_head": ("#", "Lots", "Sold%", "Avg", "Max", "Min", "Chg"),
+        "legend_day": "വില ₹/കി.ഗ്രാം · Lots = ലോട്ട് · Sold% = വിറ്റ % · Avg = ശരാശരി · Max = കൂടിയ വില · Min = കുറഞ്ഞ വില · Chg = മുൻ ലേലത്തെക്കാൾ മാറ്റം · kg = വിറ്റത് / എത്തിയത്",
         "alert_title": "🚨 <b>വില മുന്നറിയിപ്പ് – {d}</b>",
         "above": "ന് മുകളിൽ", "below": "ന് താഴെ",
         "period_none": "ഈ കാലയളവിൽ ലേലമില്ല.",
@@ -190,17 +194,17 @@ T = {
         "update_2pm": "🕑 ഉച്ചയ്ക്ക് 2 മണി", "update_7pm": "🕖 വൈകിട്ട് 7 മണി",
         "pick": "⭐ <b>ലേലക്കാർ</b>\nപഴയ ലേലങ്ങൾ കാണാൻ പേരിൽ തൊടുക. ⭐ = നിങ്ങളുടെ പട്ടിക.",
         "auc_title": "🏷 <b>{name}</b>",
-        "auc_sub": "അവസാന {n} ലേലങ്ങൾ · വില ₹/കി.ഗ്രാം",
-        "auc_head": ("Date", "Lots", "Sold%", "Avg", "Max"),
+        "auc_sub": "ശരാശരി <b>₹{avg}/കി.ഗ്രാം</b> (വിപണിയെക്കാൾ {chg}) · അവസാന {n} ലേലം",
+        "auc_head": ("Date", "Lots", "Sold%", "Avg", "Max", "Min"),
         "auc_none": "ഈ പേരിൽ ലേലമൊന്നുമില്ല.",
         "auc_search_none": "“{q}” എന്ന പേരിൽ ലേലക്കാരില്ല. ⭐ ലേലക്കാർ ബട്ടൺ തൊട്ട് പട്ടികയിൽ നിന്ന് തിരഞ്ഞെടുക്കുക.",
         "vs_market": "വിപണി ശരാശരിയെക്കാൾ",
         "best_max": "കൂടിയ വില",
         "avg_lots": "ഒരു ലേലത്തിലെ ലോട്ട്",
         "btn_last": "അവസാന {n}",
-        "btn_add": "⭐ പട്ടികയിൽ ചേർക്കുക", "btn_remove": "✖ പട്ടികയിൽ നിന്ന് മാറ്റുക", "btn_back": "« എല്ലാ ലേലക്കാരും",
+        "btn_add": "⭐ പട്ടികയിൽ ചേർക്കുക", "btn_remove": "✖ പട്ടികയിൽ നിന്ന് മാറ്റുക", "btn_back": "« എല്ലാ ലേലക്കാരും", "btn_options": "⚙️ ഓപ്ഷനുകൾ", "btn_close": "▲ മറയ്ക്കുക",
         "added": "⭐ പട്ടികയിൽ ചേർത്തു", "removed": "പട്ടികയിൽ നിന്ന് മാറ്റി",
-        "auc_legend": "Date = തീയതി · Lots = ലോട്ട് · Sold% = വിറ്റ % · Avg = ശരാശരി · Max = കൂടിയ വില",
+        "auc_legend": "വില ₹/കി.ഗ്രാം · പുതിയത് ആദ്യം · Date = തീയതി · Lots = ലോട്ട് · Sold% = വിറ്റ % · Avg = ശരാശരി · Max = കൂടിയ വില · Min = കുറഞ്ഞ വില",
         "help": (
             "🤖 <b>ഏലം ലേലം ബോട്ട്</b>\n\n"
             "/today – അവസാന ലേല ദിവസം\n"
@@ -312,8 +316,12 @@ def row_table(head, rows, sep="  "):
     return "<pre>" + esc("\n".join(lines)) + "</pre>"
 
 
-def name_list(names, stars=()):
-    return "\n".join(f"<b>#{i}</b> {'⭐ ' if n in stars else ''}{esc(n)}" for i, n in enumerate(names, 1))
+def name_list(names, stars=(), details=None):
+    lines = []
+    for i, n in enumerate(names, 1):
+        extra = f"\n      {details[i - 1]}" if details else ""
+        lines.append(f"<b>{i}.</b> {'⭐ ' if n in stars else ''}{esc(n)}{extra}")
+    return "\n".join(lines)
 
 
 # ---------- daily message ----------
@@ -355,19 +363,16 @@ def day_message(all_rows, day, lang="en", stars=(), note=""):
 
     L.append(t(lang, "all"))
     ordered = sorted(rows, key=lambda r: -r["avgprice"])
-    L.append(name_list([r["name"] for r in ordered], stars))
-    labels = [t(lang, k) for k in ("lots", "arrived", "sold_kg", "sold_pct", "avg", "max", "min", "vs_last")]
-    cols = []
+    body = []
     for i, r in enumerate(ordered, 1):
         last = [e for e in earlier if e["name"] == r["name"]]
         pct = 100 * r["qty_sold"] / r["total_qty_arrived"] if r["total_qty_arrived"] else 0
-        cols.append([
-            f"#{i}", n0(r["no_of_lots"]), n0(r["total_qty_arrived"]), n0(r["qty_sold"]), f"{pct:.0f}%",
-            n0(r["avgprice"]), n0(r["maxprice"]), n0(r["minprice"]),
-            change(r["avgprice"] - last[-1]["avgprice"]) if last else "-",
-        ])
-    for k in range(0, len(cols), 3):  # 3 auctions per table so it fits a phone screen
-        L.append(grid(labels, cols[k:k + 3], lang))
+        body.append((str(i), n0(r["no_of_lots"]), f"{pct:.0f}%", n0(r["avgprice"]), n0(r["maxprice"]),
+                     n0(r["minprice"]), change(r["avgprice"] - last[-1]["avgprice"]) if last else "-"))
+    L.append(row_table(t(lang, "rank_day_head"), body))
+    L.append(f"<i>{t(lang, 'legend_day')}</i>")
+    L.append(name_list([r["name"] for r in ordered], stars, details=[
+        f"{n0(r['qty_sold'])} / {n0(r['total_qty_arrived'])} kg" for r in ordered]))
     return "\n".join(L)
 
 
@@ -521,27 +526,27 @@ def auctioneer_message(all_rows, name, n=10, lang="en", stars=()):
     if not mine:
         return t(lang, "auc_none")
     star = "⭐ " if name in stars else ""
-    L = [t(lang, "auc_title").format(name=star + esc(name)), t(lang, "auc_sub").format(n=len(mine)), ""]
-    # same days, whole market, to compare against
     days = {r["date"] for r in mine}
-    market = [r for r in all_rows if r["date"] in days]
+    market = [r for r in all_rows if r["date"] in days]  # same days, whole market
+    avg = wavg(mine)
+    L = [t(lang, "auc_title").format(name=star + esc(name)),
+         t(lang, "auc_sub").format(avg=n0(avg), chg=change(avg - wavg(market)), n=len(mine))]
     pairs = [
-        (t(lang, "auctions"), str(len(mine))),
         (t(lang, "avg_lots"), f"{sum(r['no_of_lots'] for r in mine) / len(mine):.0f}"),
         (t(lang, "sold_pct"), f"{sold_pct(mine):.0f}%"),
-        (t(lang, "avg"), n0(wavg(mine))),
-        (t(lang, "vs_market"), change(wavg(mine) - wavg(market))),
         (t(lang, "best_max"), n0(max(r["maxprice"] for r in mine))),
     ]
-    L.append(kv_table(pairs, lang))
     body = []
     for r in reversed(mine):  # newest first
         pct = 100 * r["qty_sold"] / r["total_qty_arrived"] if r["total_qty_arrived"] else 0
         d = datetime.strptime(r["date"], "%Y-%m-%d")
-        body.append((d.strftime("%d-%m-%y"), n0(r["no_of_lots"]), f"{pct:.0f}%", n0(r["avgprice"]), n0(r["maxprice"])))
-    L.append(row_table(t(lang, "auc_head"), body, sep=" "))
-    if t(lang, "auc_legend"):
-        L.append(f"<i>{t(lang, 'auc_legend')}</i>")
+        body.append((d.strftime("%d-%m-%y"), n0(r["no_of_lots"]), f"{pct:.0f}%",
+                     n0(r["avgprice"]), n0(r["maxprice"]), n0(r["minprice"])))
+    # one box: the table, then the summary lines
+    table = row_table(t(lang, "auc_head"), body)[5:-6]
+    summary = kv_table(pairs, lang)[5:-6]
+    L.append("<pre>" + table + "\n\n" + summary + "</pre>")
+    L.append(f"<i>{t(lang, 'auc_legend')}</i>")
     return "\n".join(L)
 
 
