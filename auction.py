@@ -1,6 +1,7 @@
 """Read the Spices Board small cardamom e-auction data and work out summaries."""
 import json
 import re
+import time
 import urllib.request
 from collections import defaultdict
 from datetime import date, datetime, timedelta
@@ -33,7 +34,14 @@ def short_name(name):
 
 def fetch():
     req = urllib.request.Request(PAGE, headers=UA)
-    html = urllib.request.urlopen(req, timeout=90).read().decode("utf-8", "replace")
+    for attempt in range(3):  # the Spices Board site sometimes times out: try again
+        try:
+            html = urllib.request.urlopen(req, timeout=60).read().decode("utf-8", "replace")
+            break
+        except OSError:
+            if attempt == 2:
+                raise
+            time.sleep(20)
     m = re.search(r"auction_array1\s*=\s*(\[.*?\]);", html, re.S)
     if not m:
         raise RuntimeError("Auction data not found: the Spices Board page layout may have changed")
