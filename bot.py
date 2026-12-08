@@ -50,6 +50,24 @@ AUC_WORDS = {"/auctioneers", "/auctioneer", "/a", "auctioneers", "⭐ auctioneer
 
 
 MENU_WORDS = {"☰ menu", "☰ മെനു", "menu", "/menu", "/start"}
+NEXT_WORDS = {"/next", "/schedule", "/dates"}
+SCHEDULE_EVERY = 10 * 60       # read the auction schedule at most every 10 minutes
+_schedule = {"at": 0, "data": None}
+
+
+def schedule(rows):
+    """Upcoming auctions from the Spices Board schedule (kept 10 minutes); None if not reachable."""
+    if time.time() - _schedule["at"] >= SCHEDULE_EVERY or _schedule["data"] is None:
+        try:
+            _schedule["data"] = A.fetch_schedule(A.auctioneer_names(rows, days=3650), datetime.now(IST).date())
+            _schedule["at"] = time.time()
+        except Exception as e:
+            print("Auction schedule not reachable:", e)
+    return _schedule["data"]
+
+
+def now_ist():
+    return datetime.now(IST).replace(tzinfo=None)
 
 
 def keyboard(lang):
@@ -65,6 +83,7 @@ def menu_buttons(lang):
     m = lambda k, cmd: (A.t(lang, k), "m:" + cmd)
     return [
         [m("m_today", "/today"), m("m_latest", "/latest")],
+        [m("m_next", "/next")],
         [m("m_week", "/week"), m("m_month", "/month"), m("m_year", "/year")],
         [m("m_auc", "/auctioneers"), m("m_report", "/report")],
         [("English", "m:/english"), ("മലയാളം", "m:/malayalam"), m("m_help", "/help")],
@@ -176,6 +195,8 @@ def answer(rows, text, state):
         other = ("latest_btn_mine", "/latest") if everyone else ("latest_btn_all", "/latest all")
         buttons = [[(A.t(lang, other[0]), "m:" + other[1])]] if stars(state) else None
         return A.latest_message(rows, names, lang, stars(state), everyone), buttons
+    if cmd in NEXT_WORDS:
+        return A.next_message(schedule(rows), now_ist(), lang, stars(state)), None
     if cmd == "/day":
         return A.day_message(rows, latest, lang, stars(state)), None
     if key_of(text) in MENU_WORDS:
@@ -201,7 +222,8 @@ def answer(rows, text, state):
             name = A.find_auctioneer(rows, query)
             if not name:
                 return A.t(lang, "auc_search_none").format(q=A.esc(query)), picker(rows, state)
-            return A.auctioneer_message(rows, name, 10, lang, stars(state)), detail_buttons(name, 10, state, lang)
+            return (A.auctioneer_message(rows, name, 10, lang, stars(state), schedule(rows), now_ist()),
+                    detail_buttons(name, 10, state, lang))
         return A.t(lang, "pick"), picker(rows, state)
     return A.t(lang, "help"), None
 
@@ -230,7 +252,8 @@ def on_button(rows, data, state):
             fav.append(name)
             notice = A.t(lang, "added")
     mode = "new" if kind == "a" and not size else "edit"  # from the list: new message
-    return A.auctioneer_message(rows, name, n, lang, stars(state)), detail_buttons(name, n, state, lang), notice, mode
+    text = A.auctioneer_message(rows, name, n, lang, stars(state), schedule(rows), now_ist())
+    return text, detail_buttons(name, n, state, lang), notice, mode
 
 
 def inline(buttons):

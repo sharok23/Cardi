@@ -2,11 +2,13 @@
 import json
 import re
 import time
+import urllib.parse
 import urllib.request
 from collections import defaultdict
 from datetime import date, datetime, timedelta
 
 PAGE = "https://www.indianspices.com/marketing/price/domestic/daily-price-small.html"
+SCHEDULE = "https://www.indianspices.com/auction_schedule/auction_list.php"
 UA = {"User-Agent": "Mozilla/5.0 (cardamom-auction-bot)"}
 NUM_FIELDS = ["no_of_lots", "total_qty_arrived", "qty_sold", "maxprice", "avgprice", "minprice"]
 
@@ -141,6 +143,20 @@ T = {
         "menu": "☰ <b>Menu</b> – choose what to see",
         "m_today": "📅 Today", "m_latest": "📋 Latest", "m_week": "7 days", "m_month": "30 days",
         "m_year": "1 year", "m_report": "🏅 Report card", "m_auc": "⭐ Auctioneers", "m_help": "❓ Help",
+        "m_next": "🗓 Next auctions",
+        "weekdays": "Monday Tuesday Wednesday Thursday Friday Saturday Sunday".split(),
+        "months_long": ("January February March April May June July August September "
+                        "October November December").split(),
+        "long_date": "{wd}, {d} {m} {y}",
+        "next_title": "🗓 <b>Next auction of each auctioneer</b>",
+        "next_none": "🗓 No upcoming auctions on the Spices Board schedule yet.",
+        "next_note": "From the Spices Board schedule, usually published 2–3 days ahead.",
+        "next_fail": "🗓 The Spices Board schedule is not reachable just now. Try again in a few minutes.",
+        "auc_next": "🗓 <b>Next auction</b>",
+        "auc_next_none": "🗓 Next auction: not on the Spices Board schedule yet.",
+        "s_morning": "Morning session", "s_afternoon": "Afternoon session",
+        "rel_0": "Today", "rel_1": "Tomorrow", "rel_2": "Day after tomorrow", "rel_n": "In {n} days",
+        "centre": "Puttady & Bodinayakanur e-auction",
         "update_2pm": "🕑 2 PM update", "update_7pm": "🕖 7 PM update",
         "pick": "⭐ <b>Auctioneers</b>\nTap a name to see its past auctions. ⭐ = your shortlist.",
         "auc_title": "🏷 <b>{name}</b>",
@@ -162,6 +178,7 @@ T = {
             "🤖 <b>Cardamom auction bot</b>\n\n"
             "/today – today's auctions\n"
             "/latest – last auction of each ⭐ auctioneer (/latest all – everyone)\n"
+            "/next – next auction date of every auctioneer\n"
             "/day – the last auction day in full\n"
             "Results come by themselves at 2 PM and 7 PM. Tap ☰ Menu for everything.\n"
             "/week – last 7 days\n"
@@ -222,6 +239,20 @@ T = {
         "menu": "☰ <b>മെനു</b> – എന്ത് കാണണം?",
         "m_today": "📅 ഇന്ന്", "m_latest": "📋 അവസാനത്തേത്", "m_week": "7 ദിവസം", "m_month": "30 ദിവസം",
         "m_year": "1 വർഷം", "m_report": "🏅 റിപ്പോർട്ട്", "m_auc": "⭐ ലേലക്കാർ", "m_help": "❓ സഹായം",
+        "m_next": "🗓 അടുത്ത ലേലം",
+        "weekdays": "തിങ്കൾ ചൊവ്വ ബുധൻ വ്യാഴം വെള്ളി ശനി ഞായർ".split(),
+        "months_long": ("ജനുവരി ഫെബ്രുവരി മാർച്ച് ഏപ്രിൽ മേയ് ജൂൺ ജൂലൈ ഓഗസ്റ്റ് സെപ്റ്റംബർ "
+                        "ഒക്ടോബർ നവംബർ ഡിസംബർ").split(),
+        "long_date": "{d} {m} {y}, {wd}",
+        "next_title": "🗓 <b>ഓരോ ലേലക്കാരന്റെയും അടുത്ത ലേലം</b>",
+        "next_none": "🗓 സ്പൈസസ് ബോർഡ് പട്ടികയിൽ വരാനിരിക്കുന്ന ലേലങ്ങളൊന്നുമില്ല.",
+        "next_note": "സ്പൈസസ് ബോർഡിന്റെ ലേല പട്ടികയിൽ നിന്ന് (സാധാരണ 2–3 ദിവസം മുമ്പേ വരും).",
+        "next_fail": "🗓 സ്പൈസസ് ബോർഡ് ലേല പട്ടിക ഇപ്പോൾ കിട്ടുന്നില്ല. കുറച്ചു കഴിഞ്ഞ് വീണ്ടും നോക്കുക.",
+        "auc_next": "🗓 <b>അടുത്ത ലേലം</b>",
+        "auc_next_none": "🗓 അടുത്ത ലേലം: സ്പൈസസ് ബോർഡ് പട്ടികയിൽ ഇതുവരെ വന്നിട്ടില്ല.",
+        "s_morning": "രാവിലത്തെ സെഷൻ", "s_afternoon": "ഉച്ചകഴിഞ്ഞുള്ള സെഷൻ",
+        "rel_0": "ഇന്ന്", "rel_1": "നാളെ", "rel_2": "മറ്റന്നാൾ", "rel_n": "{n} ദിവസം കഴിഞ്ഞ്",
+        "centre": "പുറ്റടി & ബോഡിനായ്ക്കനൂർ ഇ-ലേലം",
         "update_2pm": "🕑 ഉച്ചയ്ക്ക് 2 മണി", "update_7pm": "🕖 വൈകിട്ട് 7 മണി",
         "pick": "⭐ <b>ലേലക്കാർ</b>\nപഴയ ലേലങ്ങൾ കാണാൻ പേരിൽ തൊടുക. ⭐ = നിങ്ങളുടെ പട്ടിക.",
         "auc_title": "🏷 <b>{name}</b>",
@@ -243,6 +274,7 @@ T = {
             "🤖 <b>ഏലം ലേലം ബോട്ട്</b>\n\n"
             "/today – ഇന്നത്തെ ലേലങ്ങൾ\n"
             "/latest – ⭐ ലേലക്കാരുടെ അവസാന ലേലം (/latest all – എല്ലാവരും)\n"
+            "/next – എല്ലാ ലേലക്കാരുടെയും അടുത്ത ലേല തീയതി\n"
             "/day – അവസാന ലേല ദിവസം മുഴുവൻ\n"
             "ഫലം ദിവസവും ഉച്ചയ്ക്ക് 2-നും വൈകിട്ട് 7-നും തനിയെ വരും. എല്ലാം ☰ മെനുവിൽ.\n"
             "/week – കഴിഞ്ഞ 7 ദിവസം\n"
@@ -598,7 +630,8 @@ def find_auctioneer(all_rows, query):
     return hits[0] if len(hits) >= 1 else None
 
 
-def auctioneer_message(all_rows, name, n=10, lang="en", stars=()):
+def auctioneer_message(all_rows, name, n=10, lang="en", stars=(), schedule=None, today=None):
+    """schedule: from fetch_schedule (None = not reachable): adds the next auction date."""
     mine = [r for r in all_rows if r["name"] == name][-n:]
     if not mine:
         return t(lang, "auc_none")
@@ -624,6 +657,11 @@ def auctioneer_message(all_rows, name, n=10, lang="en", stars=()):
     summary = kv_table(pairs, lang)[5:-6]
     L.append("<pre>" + table + "\n\n" + summary + "</pre>")
     L.append(f"<i>{t(lang, 'auc_legend')}</i>")
+    if schedule is not None:
+        nxt = next((a for a in next_auctions(schedule, today) if a["name"] == name), None)
+        L.append("")
+        L.append(t(lang, "auc_next") + "\n" + next_card(nxt, today, lang, with_name=False) if nxt
+                 else t(lang, "auc_next_none"))
     return "\n".join(L)
 
 
@@ -637,6 +675,102 @@ def latest_message(all_rows, names, lang="en", stars=(), everyone=False):
     title = t(lang, "latest_all" if everyone else "latest_mine")
     cards = [card(all_rows, r, i, lang, stars, show_date=True) for i, r in enumerate(rows, 1)]
     return title + "\n\n" + "\n\n".join(cards)
+
+
+# ---------- upcoming auctions (Spices Board schedule) ----------
+# The schedule gives only the date and "morning" / "afternoon"; these are the session times.
+# Every auction runs live from both e-auction centres (Puttady and Bodinayakanur).
+
+SESSIONS = {
+    "morning": ((9, 30), (13, 30)),
+    "afternoon": ((13, 30), (17, 30)),
+}
+_DROP = {"the", "and", "company", "co", "op", "ltd", "limited", "pvt", "private", "of"}
+_SAME = {"district": "dist", "mktg": "marketing", "operative": "", "cooperative": ""}
+
+
+def _key(name):
+    """'THE KERALA CARDAMOM PROCESSING & MKTG.CO.LTD' -> 'keralacardamomprocessingmarketing'."""
+    words = re.findall(r"[a-z]+", name.split(",")[0].lower())
+    return "".join(_SAME.get(w, w) for w in words if w not in _DROP)
+
+
+def match_name(company, names):
+    """The results name ('Mas Enterprises, Vandanmettu') for a schedule name ('MAS ENTERPRISES LIMITED')."""
+    k = _key(company)
+    for n in names:
+        if _key(n) == k:
+            return n
+    for n in names:  # 'State Trading Corporation' vs '... Corporation of India'
+        kn = _key(n)
+        if min(len(k), len(kn)) >= 8 and (k.startswith(kn) or kn.startswith(k)):
+            return n
+    return short_name(company)
+
+
+def fetch_schedule(names, today):
+    """Auctions on the Spices Board schedule from today for 30 days.
+
+    Returns [{"date", "session", "status", "name"}]; names are matched to the results names.
+    """
+    data = urllib.parse.urlencode({"from_date": str(today), "to_date": str(today + timedelta(days=30)),
+                                   "company": "", "auction_no": "", "reg_list": ""}).encode()
+    req = urllib.request.Request(SCHEDULE, data=data, headers={**UA, "X-Requested-With": "XMLHttpRequest"})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        items = json.load(r).get("data") or []
+    return [{"date": a["AUCTIONDATE"], "session": (a.get("SESSION") or "").lower(),
+             "status": (a.get("STATUS") or "").lower(), "name": match_name(a["COMPANY"], names)}
+            for a in items if a.get("AUCTIONDATE")]
+
+
+def next_auctions(schedule, now):
+    """The next auction of each auctioneer still to come, soonest first."""
+    if not isinstance(now, datetime):
+        now = datetime.combine(now, datetime.min.time())
+    def ends(a):
+        h, m = SESSIONS.get(a["session"], ((0, 0), (23, 59)))[1]
+        return datetime.strptime(a["date"], "%Y-%m-%d").replace(hour=h, minute=m)
+    order = lambda a: (a["date"], 0 if a["session"] == "morning" else 1)
+    first = {}
+    for a in sorted(schedule, key=order):
+        if a["status"] in ("conducted", "cancelled") or ends(a) <= now.replace(tzinfo=None):
+            continue
+        first.setdefault(a["name"], a)
+    return list(first.values())
+
+
+def _clock(h, m):
+    return f"{(h - 1) % 12 + 1}:{m:02d} {'AM' if h < 12 else 'PM'}"
+
+
+def next_card(a, now, lang="en", stars=(), with_name=True):
+    d = datetime.strptime(a["date"], "%Y-%m-%d").date()
+    today = now.date() if isinstance(now, datetime) else now
+    when = t(lang, "long_date").format(wd=t(lang, "weekdays")[d.weekday()], d=d.day,
+                                       m=t(lang, "months_long")[d.month - 1], y=d.year)
+    days = (d - today).days
+    rel = t(lang, f"rel_{days}") if days in (0, 1, 2) else t(lang, "rel_n").format(n=days)
+    L = []
+    if with_name:
+        L.append(f"<b>{'⭐ ' if a['name'] in stars else ''}{esc(a['name'])}</b>")
+    L.append(f"📅 <b>{when}</b>")
+    if a["session"] in SESSIONS:
+        (h1, m1), (h2, m2) = SESSIONS[a["session"]]
+        L.append(f"🕘 {_clock(h1, m1)} – {_clock(h2, m2)} IST")
+    L.append(f"📍 {esc(t(lang, 'centre'))}")
+    session = t(lang, "s_" + a["session"]) if a["session"] in SESSIONS else a["session"].title()
+    L.append(f"<i>{session} · {rel}</i>")
+    return "\n".join(L)
+
+
+def next_message(schedule, now, lang="en", stars=()):
+    if schedule is None:
+        return t(lang, "next_fail")
+    upcoming = next_auctions(schedule, now)
+    if not upcoming:
+        return t(lang, "next_none")
+    cards = [next_card(a, now, lang, stars) for a in upcoming]
+    return t(lang, "next_title") + "\n\n" + "\n\n".join(cards) + f"\n\n<i>{t(lang, 'next_note')}</i>"
 
 
 def dashboard_json(all_rows):
