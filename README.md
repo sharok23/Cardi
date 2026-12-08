@@ -5,18 +5,28 @@ Spices Board of India, sent to Telegram, plus a dashboard. Free to run.
 
 ## What it does
 
-- **New results:** about 10 minutes after the Spices Board posts an auction, you get a
-  Telegram message: most lots, highest price, best average, the market total and sold %,
-  and each auction compared with yesterday and with the auctioneer's own last auction.
+- **Results at 2 PM and 7 PM (India time):** a Telegram message with the market total,
+  the top auctions and a table of every auction, compared with the day before and with
+  each auctioneer's own last auction. Nothing is sent before 2 PM; one message between
+  2 PM and 7 PM, one after 7 PM.
 - **Price alert:** a separate 🚨 message when an auction's average price is above or
   below the prices you set.
-- **Commands:** send these to the bot (it replies within about 10 minutes):
+- **Instant replies:** the bot stays connected and answers at once. Commands (also buttons):
   `/today` `/week` `/month` `/year` `/from 01-11-2026 30-11-2026` `/report` `/report 365` `/help`
-  (they also appear as buttons under the message box).
-- **Tables:** numbers are shown in aligned rows and columns, readable on a phone.
-- **English / മലയാളം:** tap the *മലയാളം* button (or send `/malayalam`) to get every message
-  in Malayalam; tap *English* (or `/english`) to switch back. Auctioneer names stay in English.
+- **⭐ Auctioneers:** tap a name to see its last 10 / 25 / 50 auctions in a table
+  (lots, sold %, average and highest price) and how it compares with the market.
+  Your ⭐ shortlist (starts with MAS, KCPMC and Spice More, Kumily) is shown first and
+  starred in the daily message; add or remove names with the button under each auctioneer.
+  Or type `/auctioneer mas`, `/auctioneer kcpmc` …
+- **English / മലയാളം:** tap *മലയാളം* (or `/malayalam`); *English* (or `/english`) switches back.
 - **Dashboard:** charts and tables for any dates and any auctioneer, with all data since 2014.
+
+## How it runs
+
+A GitHub Actions run listens to Telegram for about 5 h 40 min, then the next run takes
+over (a timer every 30 minutes keeps one waiting; the extra waiting runs show as
+*cancelled* in the Actions tab — that is normal). State (what was sent, your language,
+your shortlist) is saved in `state.json`.
 
 ## Setup (one time, about 15 minutes)
 
@@ -45,10 +55,11 @@ python3 bot.py preview            # the daily message, nothing sent
 python3 bot.py preview /month     # what a command replies
 python3 bot.py preview /report 90
 python3 bot.py preview ml /week   # in Malayalam
+python3 bot.py preview /auctioneer mas
 ```
 
 ## Notes
 
-- GitHub's timer can start a run a few minutes late.
+- GitHub's timer can start a run late; replies can pause for a few minutes while one run hands over to the next.
 - Rows the Spices Board posts with a missing price are skipped until they fix them.
 - If the Spices Board changes its website, `auction.py` → `fetch()` needs a small fix.

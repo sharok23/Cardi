@@ -1,10 +1,9 @@
 """Cardamom auction bot (small cardamom e-auctions, Puttady / Bodinayakanur).
 
-Each run:
-  1. reads the Spices Board auction data,
-  2. sends any newly posted auction day to Telegram (+ a price alert if set),
-  3. answers Telegram commands sent since the last run,
-  4. writes docs/data.json for the dashboard.
+What it does:
+  - replies to Telegram commands and buttons straight away (while it is listening),
+  - sends new auction results at 2 PM and 7 PM India time (+ a price alert if set),
+  - writes docs/data.json for the dashboard.
 
 Environment:
   TELEGRAM_BOT_TOKEN   token from @BotFather
@@ -12,18 +11,24 @@ Environment:
   ALERT_ABOVE          optional, alert when an auction's avg price is >= this (₹/kg)
   ALERT_BELOW          optional, alert when an auction's avg price is <= this (₹/kg)
 
-Local use:
+Use:
+  python3 bot.py listen 340         listen for 340 minutes (what GitHub runs)
+  python3 bot.py                    one quick pass: waiting commands + due results
   python3 bot.py preview            print the latest day's message, send nothing
   python3 bot.py preview /month     print what a command would reply
   python3 bot.py preview ml /week   the same, in Malayalam
   python3 bot.py chat-id            show your chat id
 """
+import hashlib
 import json
 import os
+import subprocess
 import sys
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 import auction as A
 
@@ -31,27 +36,39 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 STATE = os.path.join(HERE, "state.json")
 DATA = os.path.join(HERE, "docs", "data.json")
 
-# Buttons shown under the message box in Telegram
-KEYBOARD = json.dumps({
-    "keyboard": [["/today", "/week", "/month"], ["/year", "/report", "/help"], ["English", "മലയാളം"]],
-    "resize_keyboard": True,
-    "is_persistent": True,
-})
+IST = timezone(timedelta(hours=5, minutes=30))
+SEND_HOURS = (14, 19)          # 2 PM and 7 PM India time
+CHECK_EVERY = 10 * 60          # read the Spices Board page every 10 minutes
+SAVE_EVERY = 30 * 60           # save state to GitHub every 30 minutes (if changed)
+CODE_FILES = ["bot.py", "auction.py", ".github"]
 
 LANG_WORDS = {
     "/english": "en", "/en": "en", "english": "en",
     "/malayalam": "ml", "/ml": "ml", "malayalam": "ml", "മലയാളം": "ml",
 }
+AUC_WORDS = {"/auctioneers", "/auctioneer", "/a", "auctioneers", "⭐ auctioneers", "⭐ ലേലക്കാർ", "ലേലക്കാർ"}
+
+
+def keyboard(lang):
+    auc = "⭐ ലേലക്കാർ" if lang == "ml" else "⭐ Auctioneers"
+    return json.dumps({
+        "keyboard": [["/today", "/week", "/month"], [auc, "/report", "/help"], ["English", "മലയാളം"]],
+        "resize_keyboard": True,
+        "is_persistent": True,
+    })
 
 
 # ---------- Telegram ----------
 
-def telegram(method, **params):
+def telegram(method, timeout=30, **params):
     token = os.environ["TELEGRAM_BOT_TOKEN"]
     url = f"https://api.telegram.org/bot{token}/{method}"
     data = urllib.parse.urlencode(params).encode()
-    with urllib.request.urlopen(urllib.request.Request(url, data=data), timeout=30) as r:
-        return json.load(r)
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, data=data), timeout=timeout) as r:
+            return json.load(r)
+    except urllib.error.HTTPError as e:  # Telegram explains errors in the body
+        return json.load(e)
 
 
 def split_message(text, limit=4000):
@@ -67,15 +84,19 @@ def split_message(text, limit=4000):
     return parts
 
 
-def send(text, chat_id=None):
-    chat_id = chat_id or os.environ["TELEGRAM_CHAT_ID"]
-    for p in split_message(text):
-        res = telegram("sendMessage", chat_id=chat_id, text=p, parse_mode="HTML", reply_markup=KEYBOARD)
+def send(text, chat_id, lang="en", buttons=None):
+    """buttons: inline buttons under the last part, as [[(label, data), ...], ...]."""
+    parts = split_message(text)
+    for i, p in enumerate(parts):
+        markup = keyboard(lang)
+        if buttons and i == len(parts) - 1:
+            markup = json.dumps({"inline_keyboard": [[{"text": l, "callback_data": d} for l, d in row] for row in buttons]})
+        res = telegram("sendMessage", chat_id=chat_id, text=p, parse_mode="HTML", reply_markup=markup)
         if not res.get("ok"):
             raise RuntimeError(f"Telegram error: {res}")
 
 
-# ---------- commands ----------
+# ---------- commands and buttons ----------
 
 def parse_date(s):
     for fmt in ("%d-%m-%Y", "%d/%m/%Y", "%d.%m.%Y", "%Y-%m-%d"):
@@ -86,65 +107,193 @@ def parse_date(s):
     return None
 
 
-def answer(rows, text, lang="en"):
+def stars(state):
+    return state.setdefault("shortlist", list(A.DEFAULT_SHORTLIST))
+
+
+def code(name):
+    return hashlib.md5(name.encode()).hexdigest()[:10]
+
+
+def picker(rows, state):
+    """Inline buttons: shortlist first, then everyone else, two per row."""
+    names = A.auctioneer_names(rows)
+    fav = list(stars(state))
+    rest = [n for n in names if n not in fav]
+    btns = [("⭐ " + A.short(n), "a:" + code(n)) for n in fav] + [(A.short(n), "a:" + code(n)) for n in rest]
+    return [btns[i:i + 2] for i in range(0, len(btns), 2)]
+
+
+def detail_buttons(name, n, state, lang):
+    c = code(name)
+    fav = name in stars(state)
+    return [
+        [(A.t(lang, "btn_last").format(n=x), f"a:{c}:{x}") for x in (10, 25, 50) if x != n],
+        [(A.t(lang, "btn_remove" if fav else "btn_add"), f"s:{c}:{n}")],
+        [(A.t(lang, "btn_back"), "list")],
+    ]
+
+
+def answer(rows, text, state):
+    """Reply to a typed command: (text, inline buttons or None)."""
+    lang = state.get("lang", "en")
     words = text.strip().split()
     if not words:
-        return A.t(lang, "help")
+        return A.t(lang, "help"), None
     cmd = words[0].lower().split("@")[0]
     latest = max(r["date"] for r in rows)
-    today = date.today()
+    today = datetime.now(IST).date()
     if cmd in ("/today", "/latest"):
-        return A.day_message(rows, latest, lang)
+        return A.day_message(rows, latest, lang, stars(state)), None
     periods = {"/week": 7, "/month": 30, "/year": 365}
     if cmd in periods:
         n = periods[cmd]
-        return A.period_message(rows, str(today - timedelta(days=n - 1)), str(today), cmd[1:], lang)
+        return A.period_message(rows, str(today - timedelta(days=n - 1)), str(today), cmd[1:], lang), None
     if cmd == "/from":
         d1 = parse_date(words[1]) if len(words) > 1 else None
         d2 = parse_date(words[2]) if len(words) > 2 else today
         if not d1 or not d2:
-            return A.t(lang, "bad_dates")
+            return A.t(lang, "bad_dates"), None
         if d1 > d2:
             d1, d2 = d2, d1
-        return A.period_message(rows, str(d1), str(d2), "custom", lang)
+        return A.period_message(rows, str(d1), str(d2), "custom", lang), None
     if cmd == "/report":
         n = int(words[1]) if len(words) > 1 and words[1].isdigit() else 90
-        return A.report_card_message(rows, max(1, min(n, 5000)), lang)
-    return A.t(lang, "help")
+        return A.report_card_message(rows, max(1, min(n, 5000)), lang), None
+    if text.strip().lower() in AUC_WORDS or cmd in AUC_WORDS:
+        query = " ".join(words[1:]) if cmd.startswith("/") else ""
+        if query:
+            name = A.find_auctioneer(rows, query)
+            if not name:
+                return A.t(lang, "auc_search_none").format(q=A.esc(query)), picker(rows, state)
+            return A.auctioneer_message(rows, name, 10, lang, stars(state)), detail_buttons(name, 10, state, lang)
+        return A.t(lang, "pick"), picker(rows, state)
+    return A.t(lang, "help"), None
 
 
-def handle_commands(rows, state):
+def on_button(rows, data, state):
+    """Reply to a tapped inline button: (text, buttons, short notice)."""
+    lang = state.get("lang", "en")
+    kind, c, size = (data.split(":") + ["", ""])[:3]
+    name = next((n for n in A.auctioneer_names(rows, days=36500) if code(n) == c), None)
+    if kind not in ("a", "s") or not name:
+        return A.t(lang, "pick"), picker(rows, state), ""
+    n = int(size) if size.isdigit() else 10
+    notice = ""
+    if kind == "s":  # add to / remove from shortlist
+        fav = stars(state)
+        if name in fav:
+            fav.remove(name)
+            notice = A.t(lang, "removed")
+        else:
+            fav.append(name)
+            notice = A.t(lang, "added")
+    return A.auctioneer_message(rows, name, n, lang, stars(state)), detail_buttons(name, n, state, lang), notice
+
+
+def handle_update(u, rows, state, my_chat):
+    """One Telegram update: a message or a tapped button."""
+    lang = state.get("lang", "en")
+    if "callback_query" in u:
+        q = u["callback_query"]
+        if str((q.get("message") or {}).get("chat", {}).get("id")) != my_chat:
+            return
+        text, buttons, notice = on_button(rows, q.get("data", ""), state)
+        telegram("answerCallbackQuery", callback_query_id=q["id"], text=notice)
+        send(text, my_chat, lang, buttons)
+        print("Button:", q.get("data"))
+        return
+    msg = u.get("message") or {}
+    if str(msg.get("chat", {}).get("id")) != my_chat:
+        print("Ignored a message from another chat (check TELEGRAM_CHAT_ID)")
+        return
+    text = msg.get("text", "").strip()
+    key = text.lower().split("@")[0]
+    if key in LANG_WORDS:
+        state["lang"] = lang = LANG_WORDS[key]
+        send(A.t(lang, "lang_set") + "\n\n" + A.t(lang, "help"), my_chat, lang)
+        print("Language:", lang)
+    elif text.startswith("/") or key in ("hi", "hello", "help") or key in AUC_WORDS:
+        reply, buttons = answer(rows, text, state)
+        send(reply, my_chat, lang, buttons)
+        print("Answered:", text)
+    else:
+        print("Ignored text that is not a command")
+
+
+def handle_updates(rows, state, wait=0):
+    """Read new messages; with wait > 0 Telegram holds the request open until one arrives."""
     my_chat = str(os.environ["TELEGRAM_CHAT_ID"])
-    res = telegram("getUpdates", offset=state.get("offset", 0), timeout=0)
+    res = telegram_get_updates(state.get("offset", 0), wait)
+    if not res.get("ok"):
+        raise RuntimeError(f"Telegram error: {res}")
     for u in res.get("result", []):
         state["offset"] = u["update_id"] + 1
-        msg = u.get("message") or {}
-        if str(msg.get("chat", {}).get("id")) != my_chat:
-            continue  # only answer you (or your group)
-        text = msg.get("text", "").strip()
-        key = text.lower().split("@")[0]
-        if key in LANG_WORDS:
-            state["lang"] = LANG_WORDS[key]
-            lang = state["lang"]
-            send(A.t(lang, "lang_set") + "\n\n" + A.t(lang, "help"), my_chat)
-            print("Language:", lang)
-        elif text.startswith("/") or key in ("hi", "hello", "help"):
-            send(answer(rows, text, state.get("lang", "en")), my_chat)
-            print("Answered:", text)
+        try:
+            handle_update(u, rows, state, my_chat)
+        except Exception as e:  # one bad message must not stop the bot
+            print("Could not answer:", e)
 
 
-# ---------- main ----------
+def telegram_get_updates(offset, wait):
+    token = os.environ["TELEGRAM_BOT_TOKEN"]
+    url = f"https://api.telegram.org/bot{token}/getUpdates"
+    data = urllib.parse.urlencode({"offset": offset, "timeout": wait}).encode()
+    with urllib.request.urlopen(urllib.request.Request(url, data=data), timeout=wait + 20) as r:
+        return json.load(r)
 
-def load_state():
+
+# ---------- results at 2 PM and 7 PM ----------
+
+def current_slot(now):
+    """The 2 PM / 7 PM send time we are in, e.g. '2026-12-08 14'; None before 2 PM."""
+    for h in sorted(SEND_HOURS, reverse=True):
+        if now.hour >= h:
+            return f"{now.date()} {h}"
+    return None
+
+
+def send_results(rows, state, now=None):
+    """Send results posted since the last send, at most once per 2 PM / 7 PM slot.
+
+    Nothing is sent before 2 PM. Between 2 PM and 7 PM one message goes (as soon
+    as results are posted); after 7 PM one more. Anything posted later waits for
+    the next day's 2 PM.
+    """
+    now = now or datetime.now(IST)
+    sent = set(state["sent_ids"])
+    new_days = sorted({r["date"] for r in rows if r["id"] not in sent})
+    slot = current_slot(now)
+    done = state.setdefault("slots_done", [])
+    if not new_days or not slot or slot in done:
+        return
+    my_chat = str(os.environ["TELEGRAM_CHAT_ID"])
+    lang = state.get("lang", "en")
+    note = A.t(lang, "update_2pm" if slot.endswith(" 14") else "update_7pm")
+    for day in new_days:
+        send(A.day_message(rows, day, lang, stars(state), note), my_chat, lang)
+        alert = A.alert_message(rows, day, num_env("ALERT_ABOVE"), num_env("ALERT_BELOW"), lang)
+        if alert:
+            send(alert, my_chat, lang)
+        sent.update(r["id"] for r in rows if r["date"] == day)
+        print("Sent", day, "for slot", slot)
+    state["sent_ids"] = sorted(sent, key=int)
+    state["slots_done"] = (done + [slot])[-10:]
+
+
+# ---------- state, dashboard, saving to GitHub ----------
+
+def load_state(rows):
     if os.path.exists(STATE):
         with open(STATE) as f:
             return json.load(f)
-    return None
+    # first run ever: count everything so far as already sent
+    return {"sent_ids": [r["id"] for r in rows], "offset": 0}
 
 
 def save_state(state):
     with open(STATE, "w") as f:
-        json.dump(state, f)
+        json.dump(state, f, ensure_ascii=False)
 
 
 def write_dashboard(rows):
@@ -155,6 +304,45 @@ def write_dashboard(rows):
         with open(DATA, "w") as f:
             f.write(new)
 
+
+def git(*args):
+    return subprocess.run(["git", *args], cwd=HERE, capture_output=True, text=True)
+
+
+def push_state():
+    """On GitHub: commit state.json and docs/data.json if they changed."""
+    if not os.environ.get("GITHUB_ACTIONS"):
+        return
+    git("add", "state.json", "docs/data.json")
+    if git("diff", "--cached", "--quiet").returncode == 0:
+        return
+    git("commit", "-q", "-m", "Update auction state")
+    for _ in range(3):
+        if git("pull", "-q", "--rebase").returncode == 0 and git("push", "-q").returncode == 0:
+            print("Saved state to GitHub")
+            return
+        time.sleep(5)
+    print("Could not save state to GitHub this time")
+
+
+def code_changed():
+    """True when new bot code was pushed: stop, so the next run starts with it."""
+    if not os.environ.get("GITHUB_ACTIONS") or git("fetch", "-q", "origin", "main").returncode:
+        return False
+    return git("diff", "--quiet", "HEAD", "origin/main", "--", *CODE_FILES).returncode == 1
+
+
+def fetch_or_keep(rows):
+    try:
+        return A.fetch()
+    except Exception as e:
+        if rows is None:
+            raise
+        print("Spices Board page not reachable, using the last data:", e)
+        return rows
+
+
+# ---------- main ----------
 
 def show_chat_id():
     updates = telegram("getUpdates").get("result", [])
@@ -170,49 +358,71 @@ def num_env(name):
     return float(v) if v else None
 
 
+def preview(rows, args):
+    state = {"lang": "en", "shortlist": list(A.DEFAULT_SHORTLIST)}
+    if "ml" in args:
+        args.remove("ml")
+        state["lang"] = "ml"
+    if args:
+        text, buttons = answer(rows, " ".join(args), state)
+        print(text)
+        if buttons:
+            print("\n[buttons] " + " | ".join(l for row in buttons for l, _ in row))
+        return
+    latest = max(r["date"] for r in rows)
+    print(A.day_message(rows, latest, state["lang"], state["shortlist"], A.t(state["lang"], "update_2pm")))
+
+
+def listen(minutes):
+    stop_at = time.time() + minutes * 60
+    rows = fetch_or_keep(None)
+    state = load_state(rows)
+    last_check = last_save = time.time()
+    print(f"Listening for {minutes:.0f} minutes")
+    try:
+        while time.time() < stop_at:
+            if time.time() - last_check >= CHECK_EVERY:
+                rows = fetch_or_keep(rows)
+                last_check = time.time()
+                if code_changed():
+                    print("New bot code on GitHub: stopping so the next run uses it")
+                    break
+            send_results(rows, state)
+            try:
+                handle_updates(rows, state, wait=int(min(50, max(1, stop_at - time.time()))))
+            except Exception as e:  # network hiccup: wait a little and carry on
+                print("Telegram not reachable:", e)
+                time.sleep(15)
+            save_state(state)
+            if time.time() - last_save >= SAVE_EVERY:
+                write_dashboard(rows)
+                push_state()
+                last_save = time.time()
+    finally:
+        save_state(state)
+        write_dashboard(rows)
+        push_state()
+
+
 def main():
     args = sys.argv[1:]
     if args[:1] == ["chat-id"]:
         return show_chat_id()
+    if args[:1] == ["listen"]:
+        return listen(float(args[1]) if len(args) > 1 else 340)
 
     rows = A.fetch()
-
     if args[:1] == ["preview"]:
-        lang = "en"
-        if "ml" in args[1:]:
-            args.remove("ml")
-            lang = "ml"
-        if len(args) > 1:
-            print(answer(rows, " ".join(args[1:]), lang))
-        else:
-            latest = max(r["date"] for r in rows)
-            print(A.day_message(rows, latest, lang))
-            alert = A.alert_message(rows, latest, num_env("ALERT_ABOVE"), num_env("ALERT_BELOW"), lang)
-            if alert:
-                print("\n" + alert)
-        return
+        return preview(rows, args[1:])
 
-    state = load_state()
-    if state is None:  # first run: send only the latest day, mark the rest as seen
-        latest = max(r["date"] for r in rows)
-        state = {"sent_ids": [r["id"] for r in rows if r["date"] != latest], "offset": 0}
-    sent = set(state["sent_ids"])
-
+    state = load_state(rows)
     try:
-        # answer commands first, so a language change applies to new results too
-        handle_commands(rows, state)
-        lang = state.get("lang", "en")
-        for day in sorted({r["date"] for r in rows if r["id"] not in sent}):
-            send(A.day_message(rows, day, lang))
-            alert = A.alert_message(rows, day, num_env("ALERT_ABOVE"), num_env("ALERT_BELOW"), lang)
-            if alert:
-                send(alert)
-            sent.update(r["id"] for r in rows if r["date"] == day)
-            print("Sent", day)
+        handle_updates(rows, state)
+        send_results(rows, state)
     finally:
-        state["sent_ids"] = sorted(sent, key=int)
         save_state(state)
         write_dashboard(rows)
+
 
 if __name__ == "__main__":
     main()

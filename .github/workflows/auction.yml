@@ -1,9 +1,11 @@
 name: Cardamom auction bot
 
+# Each run listens to Telegram for about 5 hours 40 minutes (replies at once),
+# checks the Spices Board every 10 minutes and sends results at 2 PM and 7 PM IST.
+# The timer below only makes sure a new run is always waiting to take over.
 on:
   schedule:
-    # Every 10 minutes, all day (GitHub may start a run a few minutes late)
-    - cron: "*/10 * * * *"
+    - cron: "*/30 * * * *"
   workflow_dispatch: {}
 
 permissions:
@@ -16,26 +18,19 @@ concurrency:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 360
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
-      - name: Check auctions, answer commands, update dashboard data
+      - name: Listen to Telegram, send results, update dashboard data
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           ALERT_ABOVE: ${{ vars.ALERT_ABOVE }}
           ALERT_BELOW: ${{ vars.ALERT_BELOW }}
-        run: python bot.py
-      - name: Save state and dashboard data
         run: |
-          git add state.json docs/data.json
-          if ! git diff --cached --quiet; then
-            git config user.name "auction-bot"
-            git config user.email "auction-bot@users.noreply.github.com"
-            git commit -m "Update auction state"
-            git pull --rebase
-            git push
-          fi
+          git config user.name "auction-bot"
+          git config user.email "auction-bot@users.noreply.github.com"
+          python -u bot.py listen 340

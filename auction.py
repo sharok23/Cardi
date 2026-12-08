@@ -32,6 +32,37 @@ def short_name(name):
     return re.sub(r"\bRns\b", "RNS", n)
 
 
+# Short names for buttons (Telegram cuts long button text on phones)
+SHORT = {
+    "Mas Enterprises, Vandanmettu": "MAS, Vandanmettu",
+    "The Kerala Cardamom Processing and Marketing, Thekkady": "KCPMC, Thekkady",
+    "The Cardamom Planters Marketing Co-op Society": "CPMC Society",
+    "Spice More Trading, Kumily": "Spice More, Kumily",
+    "Sugandhagiri Spices Promoters & Traders": "Sugandhagiri",
+    "Speciality Indian Food Parks Exports": "Speciality Food Parks",
+    "Idukki Mahila Cardamom Producer": "Idukki Mahila",
+    "Idukki Dist. Traditional Cardamom Producer": "Idukki Traditional",
+    "Green House Cardamom Mktg India": "Green House",
+    "South Indian Green Cardamom, Kochi": "South Indian Green, Kochi",
+    "South Indian Cardamom Online Auction": "South Indian Online",
+    "Header Systems (India), Nedumkandam": "Header, Nedumkandam",
+    "Cardamom Planters' Association, Santhanpara": "CPA, Santhanpara",
+    "Cardamom Growersforever": "Growersforever",
+    "Climate Natural Spices": "Climate Natural",
+}
+
+# Starting shortlist (auctioneers near Kumily); change it from the bot with the ⭐ buttons
+DEFAULT_SHORTLIST = [
+    "Mas Enterprises, Vandanmettu",
+    "The Kerala Cardamom Processing and Marketing, Thekkady",
+    "Spice More Trading, Kumily",
+]
+
+
+def short(name):
+    return SHORT.get(name) or (name if len(name) <= 28 else name[:27] + "…")
+
+
 def fetch():
     req = urllib.request.Request(PAGE, headers=UA)
     for attempt in range(3):  # the Spices Board site sometimes times out: try again
@@ -95,15 +126,32 @@ T = {
         "months": "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(),
         "bad_dates": "Please write dates like: /from 01-11-2026 30-11-2026",
         "lang_set": "✅ Language: English",
+        "update_2pm": "🕑 2 PM update", "update_7pm": "🕖 7 PM update",
+        "pick": "⭐ <b>Auctioneers</b>\nTap a name to see its past auctions. ⭐ = your shortlist.",
+        "auc_title": "🏷 <b>{name}</b>",
+        "auc_sub": "Last {n} auctions · prices in ₹/kg",
+        "auc_head": ("Date", "Lots", "Sold%", "Avg", "Max"),
+        "auc_none": "No auctions found for this name.",
+        "auc_search_none": "No auctioneer matches “{q}”. Tap ⭐ Auctioneers to pick from the list.",
+        "vs_market": "vs market avg",
+        "best_max": "Best max/kg",
+        "avg_lots": "Lots/auction",
+        "btn_last": "Last {n}",
+        "btn_add": "⭐ Add to shortlist", "btn_remove": "✖ Remove from shortlist", "btn_back": "« All auctioneers",
+        "added": "⭐ Added to your shortlist", "removed": "Removed from your shortlist",
+        "auc_legend": "",
         "help": (
             "🤖 <b>Cardamom auction bot</b>\n\n"
             "/today – latest auction day\n"
+            "Results come by themselves at 2 PM and 7 PM.\n"
             "/week – last 7 days\n"
             "/month – last 30 days\n"
             "/year – last 365 days\n"
             "/from 01-11-2026 30-11-2026 – any dates\n"
             "/report – auctioneer report card (last 90 days)\n"
             "/report 365 – report card for any number of days\n"
+            "/auctioneers – one auctioneer's past auctions, your ⭐ shortlist\n"
+            "/auctioneer mas – straight to one auctioneer\n"
             "/malayalam – മലയാളത്തിൽ കാണാൻ\n"
             "/help – this list"
         ),
@@ -139,15 +187,32 @@ T = {
         "months": "ജനു ഫെബ്രു മാർച്ച് ഏപ്രി മേയ് ജൂൺ ജൂലൈ ഓഗ സെപ്റ്റ ഒക്ടോ നവം ഡിസം".split(),
         "bad_dates": "തീയതി ഇങ്ങനെ എഴുതുക: /from 01-11-2026 30-11-2026",
         "lang_set": "✅ ഭാഷ: മലയാളം",
+        "update_2pm": "🕑 ഉച്ചയ്ക്ക് 2 മണി", "update_7pm": "🕖 വൈകിട്ട് 7 മണി",
+        "pick": "⭐ <b>ലേലക്കാർ</b>\nപഴയ ലേലങ്ങൾ കാണാൻ പേരിൽ തൊടുക. ⭐ = നിങ്ങളുടെ പട്ടിക.",
+        "auc_title": "🏷 <b>{name}</b>",
+        "auc_sub": "അവസാന {n} ലേലങ്ങൾ · വില ₹/കി.ഗ്രാം",
+        "auc_head": ("Date", "Lots", "Sold%", "Avg", "Max"),
+        "auc_none": "ഈ പേരിൽ ലേലമൊന്നുമില്ല.",
+        "auc_search_none": "“{q}” എന്ന പേരിൽ ലേലക്കാരില്ല. ⭐ ലേലക്കാർ ബട്ടൺ തൊട്ട് പട്ടികയിൽ നിന്ന് തിരഞ്ഞെടുക്കുക.",
+        "vs_market": "വിപണി ശരാശരിയെക്കാൾ",
+        "best_max": "കൂടിയ വില",
+        "avg_lots": "ഒരു ലേലത്തിലെ ലോട്ട്",
+        "btn_last": "അവസാന {n}",
+        "btn_add": "⭐ പട്ടികയിൽ ചേർക്കുക", "btn_remove": "✖ പട്ടികയിൽ നിന്ന് മാറ്റുക", "btn_back": "« എല്ലാ ലേലക്കാരും",
+        "added": "⭐ പട്ടികയിൽ ചേർത്തു", "removed": "പട്ടികയിൽ നിന്ന് മാറ്റി",
+        "auc_legend": "Date = തീയതി · Lots = ലോട്ട് · Sold% = വിറ്റ % · Avg = ശരാശരി · Max = കൂടിയ വില",
         "help": (
             "🤖 <b>ഏലം ലേലം ബോട്ട്</b>\n\n"
             "/today – അവസാന ലേല ദിവസം\n"
+            "ഫലം ദിവസവും ഉച്ചയ്ക്ക് 2-നും വൈകിട്ട് 7-നും തനിയെ വരും.\n"
             "/week – കഴിഞ്ഞ 7 ദിവസം\n"
             "/month – കഴിഞ്ഞ 30 ദിവസം\n"
             "/year – കഴിഞ്ഞ 365 ദിവസം\n"
             "/from 01-11-2026 30-11-2026 – ഏത് തീയതിയും\n"
             "/report – ലേലക്കാരുടെ റിപ്പോർട്ട് (90 ദിവസം)\n"
             "/report 365 – എത്ര ദിവസത്തെയും റിപ്പോർട്ട്\n"
+            "/auctioneers – ഓരോ ലേലക്കാരന്റെയും പഴയ ലേലങ്ങൾ, ⭐ പട്ടിക\n"
+            "/auctioneer mas – ഒരു ലേലക്കാരനെ നേരിട്ട്\n"
             "/english – Show in English\n"
             "/help – ഈ പട്ടിക"
         ),
@@ -239,21 +304,21 @@ def grid(labels, columns, lang):
     return "<pre>" + esc("\n".join(lines)) + "</pre>"
 
 
-def row_table(head, rows):
+def row_table(head, rows, sep="  "):
     """Ordinary table: header row + data rows, all ASCII."""
     cols = list(zip(head, *rows))
     widths = [max(len(x) for x in c) for c in cols]
-    lines = ["  ".join(f"{x:>{w}}" for x, w in zip(r, widths)) for r in [head, *rows]]
+    lines = [sep.join(f"{x:>{w}}" for x, w in zip(r, widths)) for r in [head, *rows]]
     return "<pre>" + esc("\n".join(lines)) + "</pre>"
 
 
-def name_list(names):
-    return "\n".join(f"<b>#{i}</b> {esc(n)}" for i, n in enumerate(names, 1))
+def name_list(names, stars=()):
+    return "\n".join(f"<b>#{i}</b> {'⭐ ' if n in stars else ''}{esc(n)}" for i, n in enumerate(names, 1))
 
 
 # ---------- daily message ----------
 
-def day_message(all_rows, day, lang="en"):
+def day_message(all_rows, day, lang="en", stars=(), note=""):
     rows = [r for r in all_rows if r["date"] == day]
     earlier = [r for r in all_rows if r["date"] < day]
     prev_day = max((r["date"] for r in earlier), default=None)
@@ -264,7 +329,10 @@ def day_message(all_rows, day, lang="en"):
     best = max(rows, key=lambda r: r["avgprice"])
     mkt = wavg(rows)
 
-    L = [t(lang, "day_title").format(d=nice_date(day, lang)), ""]
+    L = [t(lang, "day_title").format(d=nice_date(day, lang))]
+    if note:
+        L.append(note)
+    L.append("")
 
     L.append(t(lang, "market"))
     pairs = [
@@ -287,7 +355,7 @@ def day_message(all_rows, day, lang="en"):
 
     L.append(t(lang, "all"))
     ordered = sorted(rows, key=lambda r: -r["avgprice"])
-    L.append(name_list([r["name"] for r in ordered]))
+    L.append(name_list([r["name"] for r in ordered], stars))
     labels = [t(lang, k) for k in ("lots", "arrived", "sold_kg", "sold_pct", "avg", "max", "min", "vs_last")]
     cols = []
     for i, r in enumerate(ordered, 1):
@@ -425,6 +493,55 @@ def report_card_message(all_rows, days, lang="en"):
     L.append("")
     L.append(t(lang, "names"))
     L.append(name_list([c["name"] for c in card]))
+    return "\n".join(L)
+
+
+def auctioneer_names(all_rows, days=180):
+    """Auctioneers active in the last `days` days, A–Z."""
+    end = max(r["date"] for r in all_rows)
+    start = str(datetime.strptime(end, "%Y-%m-%d").date() - timedelta(days=days))
+    return sorted({r["name"] for r in all_rows if r["date"] >= start}, key=str.lower)
+
+
+def find_auctioneer(all_rows, query):
+    """Match what someone typed ("mas", "kcpmc", "spice more") to a name."""
+    q = re.sub(r"[^a-z0-9 ]", "", query.lower()).strip()
+    if not q:
+        return None
+    names = auctioneer_names(all_rows, days=3650)
+    for n in names:  # exact short name / first word first
+        if q in (short(n).lower(), short(n).split(",")[0].lower(), n.lower()):
+            return n
+    hits = [n for n in names if q in n.lower() or q in short(n).lower()]
+    return hits[0] if len(hits) >= 1 else None
+
+
+def auctioneer_message(all_rows, name, n=10, lang="en", stars=()):
+    mine = [r for r in all_rows if r["name"] == name][-n:]
+    if not mine:
+        return t(lang, "auc_none")
+    star = "⭐ " if name in stars else ""
+    L = [t(lang, "auc_title").format(name=star + esc(name)), t(lang, "auc_sub").format(n=len(mine)), ""]
+    # same days, whole market, to compare against
+    days = {r["date"] for r in mine}
+    market = [r for r in all_rows if r["date"] in days]
+    pairs = [
+        (t(lang, "auctions"), str(len(mine))),
+        (t(lang, "avg_lots"), f"{sum(r['no_of_lots'] for r in mine) / len(mine):.0f}"),
+        (t(lang, "sold_pct"), f"{sold_pct(mine):.0f}%"),
+        (t(lang, "avg"), n0(wavg(mine))),
+        (t(lang, "vs_market"), change(wavg(mine) - wavg(market))),
+        (t(lang, "best_max"), n0(max(r["maxprice"] for r in mine))),
+    ]
+    L.append(kv_table(pairs, lang))
+    body = []
+    for r in reversed(mine):  # newest first
+        pct = 100 * r["qty_sold"] / r["total_qty_arrived"] if r["total_qty_arrived"] else 0
+        d = datetime.strptime(r["date"], "%Y-%m-%d")
+        body.append((d.strftime("%d-%m-%y"), n0(r["no_of_lots"]), f"{pct:.0f}%", n0(r["avgprice"]), n0(r["maxprice"])))
+    L.append(row_table(t(lang, "auc_head"), body, sep=" "))
+    if t(lang, "auc_legend"):
+        L.append(f"<i>{t(lang, 'auc_legend')}</i>")
     return "\n".join(L)
 
 
