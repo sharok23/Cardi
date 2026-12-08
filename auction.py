@@ -114,13 +114,13 @@ T = {
         "highlights": "🏆 <b>Highlights</b>",
         "best_single": "⭐ Best single avg", "lowest": "🔻 Lowest avg",
         "ranking": "📋 <b>Auctioneers by average price</b>",
-        "rank_head": ("#", "Avg", "Lots", "Auc"),
+        "rank_head": ("#", "Avg", "Max", "Lots", "Sold%", "Auctions"),
         "report_title": "🏅 <b>Auctioneer report card – last {n} days</b>",
         "price_tbl": "💰 <b>Prices</b>",
         "price_head": ("#", "Avg", "Max", "Top", "Best"),
         "vol_tbl": "📦 <b>Volume</b>",
         "vol_head": ("#", "Auc", "Lots/auc", "Sold%"),
-        "legend_rank": "Prices in ₹/kg · Auc = auctions",
+        "legend_rank": "Prices in ₹/kg · best average first · Max = highest price in the period · Auctions = how many auctions it held",
         "legend_price": "Prices in ₹/kg · Top = days with the highest price · Best = days with the best average",
         "legend_vol": "Auc = auctions · Lots/auc = lots per auction",
         "names": "<b>Auctioneers</b>",
@@ -177,13 +177,13 @@ T = {
         "highlights": "🏆 <b>പ്രധാനം</b>",
         "best_single": "⭐ മികച്ച ശരാശരി", "lowest": "🔻 കുറഞ്ഞ ശരാശരി",
         "ranking": "📋 <b>ശരാശരി വില പ്രകാരം ലേലക്കാർ</b>",
-        "rank_head": ("#", "Avg", "Lots", "Auc"),
+        "rank_head": ("#", "Avg", "Max", "Lots", "Sold%", "Auctions"),
         "report_title": "🏅 <b>ലേലക്കാരുടെ റിപ്പോർട്ട് – കഴിഞ്ഞ {n} ദിവസം</b>",
         "price_tbl": "💰 <b>വില</b>",
         "price_head": ("#", "Avg", "Max", "Top", "Best"),
         "vol_tbl": "📦 <b>അളവ്</b>",
         "vol_head": ("#", "Auc", "Lots/auc", "Sold%"),
-        "legend_rank": "വില ₹/കി.ഗ്രാം · Avg = ശരാശരി വില · Lots = ലോട്ടുകൾ · Auc = ലേലങ്ങൾ",
+        "legend_rank": "വില ₹/കി.ഗ്രാം · Avg = ശരാശരി വില · Max = കൂടിയ വില · Lots = ലോട്ടുകൾ · Sold% = വിറ്റ % · Auctions = എത്ര ലേലം നടത്തി",
         "legend_price": "Avg = ശരാശരി · Max = കൂടിയ വില · Top = ഏറ്റവും കൂടിയ വില കിട്ടിയ ദിവസങ്ങൾ · Best = മികച്ച ശരാശരി കിട്ടിയ ദിവസങ്ങൾ",
         "legend_vol": "Auc = ലേലങ്ങൾ · Lots/auc = ഒരു ലേലത്തിലെ ലോട്ട് · Sold% = വിറ്റ ശതമാനം",
         "names": "<b>ലേലക്കാർ</b>",
@@ -469,8 +469,12 @@ def period_message(all_rows, start, end, title, lang="en"):
 
     card = report_card(rows)[:12]
     L.append(t(lang, "ranking"))
-    L.append(row_table(t(lang, "rank_head"),
-                       [(str(i), n0(c["avg"]), n0(c["lots"]), str(c["auctions"])) for i, c in enumerate(card, 1)]))
+    head = t(lang, "rank_head")
+    body = [(str(i), n0(c["avg"]), n0(c["max"]), n0(c["lots"]), f"{c['sold_pct']:.0f}%", str(c["auctions"]))
+            for i, c in enumerate(card, 1)]
+    if all(c["auctions"] == 1 for c in card):  # e.g. one week: every count is 1, so leave it out
+        head, body = head[:-1], [b[:-1] for b in body]
+    L.append(row_table(head, body))
     if t(lang, "legend_rank"):
         L.append(f"<i>{t(lang, 'legend_rank')}</i>")
     L.append(name_list([c["name"] for c in card]))
