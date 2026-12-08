@@ -97,19 +97,22 @@ def fetch():
 T = {
     "en": {
         "day_title": "🟢 <b>Cardamom auction – {d}</b>",
-        "market": "📊 <b>Market today</b> (prices in ₹/kg)",
+        "market": "📊 <b>Market</b>",
         "lots": "Lots", "arrived": "Arrived kg", "sold_kg": "Sold kg", "sold_pct": "Sold %",
         "avg": "Avg/kg", "max": "Max/kg", "min": "Min/kg",
         "vs_day": "vs {d}", "vs_last": "vs its last",
         "top": "🏆 <b>Top of the day</b>",
         "most_lots": "📦 Most lots", "highest": "🔝 Highest price", "best_avg": "⭐ Best average",
         "all": "📋 <b>Auctions, best average first</b>",
-        "legend_day": "Prices in ₹/kg · best average first",
-        "card_kg": "Sold {sold} of {arrived} kg",
-        "card_chg": "Avg vs its last auction: {chg}",
-        "your_list": "your shortlist",
+        "c_avg": "💰 Avg <b>₹{avg}</b>/kg", "c_vs_last": "↕️ {arrow} vs its last auction",
+        "c_maxmin": "🔺 Max ₹{max}  ·  🔻 Min ₹{min}",
+        "c_lots": "📦 {lots} lots  ·  {pct}% sold",
+        "c_kg": "⚖️ {sold} of {arrived} kg sold",
+        "m_line1": "📦 {lots} lots  ·  {pct}% sold",
+        "m_line2": "⚖️ {sold} of {arrived} kg sold",
+        "m_line3": "💰 Avg <b>₹{avg}</b>/kg",
+        "m_vs": "↕️ {arrow} vs {d}",
         "lowest_price": "🔻 Lowest price",
-        "no_auction_list": "😴 <b>No auction today:</b>",
         "alert_title": "🚨 <b>Price alert – {d}</b>",
         "above": "above", "below": "below",
         "period_none": "No auctions in this period.",
@@ -134,7 +137,7 @@ T = {
         "lang_set": "✅ Language: English",
         "today_title": "📅 <b>Today – {d}</b>",
         "today_sub": "📋 <b>Auctioneers today</b> ({n})",
-        "no_today": "📭 <b>No auction happened today</b> ({d}).\n\nLast auction day: <b>{last}</b> – tap ☰ Menu → 📋 Latest.",
+        "no_today": "📭 <b>No auction held today</b> ({d}).\n\nLast auction day: <b>{last}</b> – tap ☰ Menu → 📋 Latest.",
         "menu": "☰ <b>Menu</b> – choose what to see",
         "m_today": "📅 Today", "m_latest": "📋 Latest", "m_week": "7 days", "m_month": "30 days",
         "m_year": "1 year", "m_report": "🏅 Report card", "m_auc": "⭐ Auctioneers", "m_help": "❓ Help",
@@ -146,7 +149,6 @@ T = {
         "auc_none": "No auctions found for this name.",
         "latest_mine": "📋 <b>Latest auction of each auctioneer on your ⭐ shortlist</b>",
         "latest_all": "📋 <b>Latest auction of every auctioneer</b>",
-        "latest_legend": "Newest first · kg arrived / sold · prices in ₹/kg",
         "latest_btn_all": "Show all auctioneers", "latest_btn_mine": "⭐ Only my shortlist",
         "auc_search_none": "No auctioneer matches “{q}”. Tap ⭐ Auctioneers to pick from the list.",
         "vs_market": "vs market avg",
@@ -176,19 +178,22 @@ T = {
     },
     "ml": {
         "day_title": "🟢 <b>ഏലം ലേലം – {d}</b>",
-        "market": "📊 <b>ഇന്നത്തെ വിപണി</b> (വില ₹/കി.ഗ്രാം)",
+        "market": "📊 <b>വിപണി</b>",
         "lots": "ലോട്ട്", "arrived": "എത്തിയ കി.ഗ്രാം", "sold_kg": "വിറ്റ കി.ഗ്രാം", "sold_pct": "വിറ്റ %",
         "avg": "ശരാശരി ₹/കി.ഗ്രാം", "max": "കൂടിയ വില", "min": "കുറഞ്ഞ വില",
         "vs_day": "{d}-നെക്കാൾ", "vs_last": "മുൻ ലേലത്തെക്കാൾ",
         "top": "🏆 <b>ഇന്നത്തെ മുന്നിൽ</b>",
         "most_lots": "📦 കൂടുതൽ ലോട്ട്", "highest": "🔝 കൂടിയ വില", "best_avg": "⭐ മികച്ച ശരാശരി",
         "all": "📋 <b>ലേലങ്ങൾ, ശരാശരി വില പ്രകാരം</b>",
-        "legend_day": "വില ₹/കി.ഗ്രാം · Lots = ലോട്ട് · Sold% = വിറ്റ % · Avg = ശരാശരി · Max = കൂടിയ വില · Min = കുറഞ്ഞ വില",
-        "card_kg": "{sold} / {arrived} kg വിറ്റു",
-        "card_chg": "{chg}  മുൻ ലേലത്തെക്കാൾ",
-        "your_list": "നിങ്ങളുടെ പട്ടിക",
+        "c_avg": "💰 ശരാശരി <b>₹{avg}</b>/കി.ഗ്രാം", "c_vs_last": "↕️ മുൻ ലേലത്തെക്കാൾ {arrow}",
+        "c_maxmin": "🔺 കൂടിയ ₹{max}  ·  🔻 കുറഞ്ഞ ₹{min}",
+        "c_lots": "📦 {lots} ലോട്ട്  ·  {pct}% വിറ്റു",
+        "c_kg": "⚖️ {arrived} കി.ഗ്രാമിൽ {sold} വിറ്റു",
+        "m_line1": "📦 {lots} ലോട്ട്  ·  {pct}% വിറ്റു",
+        "m_line2": "⚖️ {arrived} കി.ഗ്രാമിൽ {sold} വിറ്റു",
+        "m_line3": "💰 ശരാശരി <b>₹{avg}</b>/കി.ഗ്രാം",
+        "m_vs": "↕️ {d}-നെക്കാൾ {arrow}",
         "lowest_price": "🔻 കുറഞ്ഞ വില",
-        "no_auction_list": "😴 <b>ഇന്ന് ലേലമില്ല:</b>",
         "alert_title": "🚨 <b>വില മുന്നറിയിപ്പ് – {d}</b>",
         "above": "ന് മുകളിൽ", "below": "ന് താഴെ",
         "period_none": "ഈ കാലയളവിൽ ലേലമില്ല.",
@@ -213,7 +218,7 @@ T = {
         "lang_set": "✅ ഭാഷ: മലയാളം",
         "today_title": "📅 <b>ഇന്ന് – {d}</b>",
         "today_sub": "📋 <b>ഇന്നത്തെ ലേലക്കാർ</b> ({n})",
-        "no_today": "📭 <b>ഇന്ന് ലേലം നടന്നില്ല</b> ({d}).\n\nഅവസാന ലേല ദിവസം: <b>{last}</b> – ☰ മെനു → 📋 അവസാനത്തേത്.",
+        "no_today": "📭 <b>ഇന്ന് ലേലം നടന്നിട്ടില്ല</b> ({d}).\n\nഅവസാന ലേല ദിവസം: <b>{last}</b> – ☰ മെനു → 📋 അവസാനത്തേത്.",
         "menu": "☰ <b>മെനു</b> – എന്ത് കാണണം?",
         "m_today": "📅 ഇന്ന്", "m_latest": "📋 അവസാനത്തേത്", "m_week": "7 ദിവസം", "m_month": "30 ദിവസം",
         "m_year": "1 വർഷം", "m_report": "🏅 റിപ്പോർട്ട്", "m_auc": "⭐ ലേലക്കാർ", "m_help": "❓ സഹായം",
@@ -225,7 +230,6 @@ T = {
         "auc_none": "ഈ പേരിൽ ലേലമൊന്നുമില്ല.",
         "latest_mine": "📋 <b>നിങ്ങളുടെ ⭐ പട്ടികയിലെ ഓരോ ലേലക്കാരന്റെയും അവസാന ലേലം</b>",
         "latest_all": "📋 <b>എല്ലാ ലേലക്കാരുടെയും അവസാന ലേലം</b>",
-        "latest_legend": "പുതിയത് ആദ്യം · Lots = ലോട്ട് · Arrived = എത്തിയ കി.ഗ്രാം · Sold = വിറ്റ കി.ഗ്രാം · Max = കൂടിയ വില · Min = കുറഞ്ഞ വില · Avg = ശരാശരി (₹/കി.ഗ്രാം)",
         "latest_btn_all": "എല്ലാ ലേലക്കാരും", "latest_btn_mine": "⭐ എന്റെ പട്ടിക മാത്രം",
         "auc_search_none": "“{q}” എന്ന പേരിൽ ലേലക്കാരില്ല. ⭐ ലേലക്കാർ ബട്ടൺ തൊട്ട് പട്ടികയിൽ നിന്ന് തിരഞ്ഞെടുക്കുക.",
         "vs_market": "വിപണി ശരാശരിയെക്കാൾ",
@@ -375,50 +379,48 @@ def day_message(all_rows, day, lang="en", stars=(), note=""):
     L.append("")
 
     L.append(t(lang, "market"))
-    pairs = [
-        (t(lang, "lots"), n0(sum(r["no_of_lots"] for r in rows))),
-        (t(lang, "arrived"), n0(sum(r["total_qty_arrived"] for r in rows))),
-        (t(lang, "sold_kg"), n0(sum(r["qty_sold"] for r in rows))),
-        (t(lang, "sold_pct"), f"{sold_pct(rows):.0f}%"),
-        (t(lang, "avg"), n0(mkt)),
-    ]
+    L.append(t(lang, "m_line1").format(lots=n0(sum(r["no_of_lots"] for r in rows)), pct=f"{sold_pct(rows):.0f}"))
+    L.append(t(lang, "m_line2").format(sold=n0(sum(r["qty_sold"] for r in rows)),
+                                       arrived=n0(sum(r["total_qty_arrived"] for r in rows))))
+    avg_line = t(lang, "m_line3").format(avg=n0(mkt))
     if prev_rows:
-        pairs.append((t(lang, "vs_day").format(d=nice_date(prev_day, lang, year=False)), change(mkt - wavg(prev_rows))))
-    L.append(kv_table(pairs, lang))
+        avg_line += "\n" + t(lang, "m_vs").format(arrow=arrow(mkt - wavg(prev_rows)),
+                                                    d=nice_date(prev_day, lang, year=False))
+    L.append(avg_line)
     L.append("")
 
     L.append(highlights(rows, lang))
     L.append("")
 
     L.append(t(lang, "all"))
+    L.append("")
     L.append(auction_table(all_rows, day, lang, stars))
     return "\n".join(L)
 
 
+def card(all_rows, r, i, lang="en", stars=(), show_date=False):
+    """One auction as a few short lines of normal text (easy to read on a phone)."""
+    pct = 100 * r["qty_sold"] / r["total_qty_arrived"] if r["total_qty_arrived"] else 0
+    last = [e for e in all_rows if e["name"] == r["name"] and e["date"] < r["date"]]
+    avg = t(lang, "c_avg").format(avg=n0(r["avgprice"]))
+    if last:
+        avg += "\n" + t(lang, "c_vs_last").format(arrow=arrow(r["avgprice"] - last[-1]["avgprice"]))
+    L = [f"<b>{i}. {'⭐ ' if r['name'] in stars else ''}{esc(short(r['name']))}</b>"]
+    if show_date:
+        L.append(f"📅 {nice_date(r['date'], lang)}")
+    L += [
+        avg,
+        t(lang, "c_maxmin").format(max=n0(r["maxprice"]), min=n0(r["minprice"])),
+        t(lang, "c_lots").format(lots=n0(r["no_of_lots"]), pct=f"{pct:.0f}"),
+        t(lang, "c_kg").format(sold=n0(r["qty_sold"]), arrived=n0(r["total_qty_arrived"])),
+    ]
+    return "\n".join(L)
+
+
 def auction_table(all_rows, day, lang="en", stars=()):
-    """Every auction of one day, best average first: one card per auctioneer, all in one box."""
+    """Every auction of one day, best average first, one card each."""
     rows = sorted((r for r in all_rows if r["date"] == day), key=lambda r: -r["avgprice"])
-    earlier = [r for r in all_rows if r["date"] < day]
-    head = ("Lots", "Sold%", "Avg", "Max", "Min")
-    cards = []
-    for i, r in enumerate(rows, 1):
-        last = [e for e in earlier if e["name"] == r["name"]]
-        pct = 100 * r["qty_sold"] / r["total_qty_arrived"] if r["total_qty_arrived"] else 0
-        vals = (n0(r["no_of_lots"]), f"{pct:.0f}%", n0(r["avgprice"]), n0(r["maxprice"]), n0(r["minprice"]))
-        w = [max(len(h), len(v)) for h, v in zip(head, vals)]
-        lines = [
-            f"{i}. {short(r['name'])}{' *' if r['name'] in stars else ''}",
-            "   " + "  ".join(f"{h:>{x}}" for h, x in zip(head, w)),
-            "   " + "  ".join(f"{v:>{x}}" for v, x in zip(vals, w)),
-            "   " + t(lang, "card_kg").format(sold=n0(r["qty_sold"]), arrived=n0(r["total_qty_arrived"])),
-        ]
-        if last:
-            lines.append("   " + t(lang, "card_chg").format(chg=change(r["avgprice"] - last[-1]["avgprice"])))
-        cards.append("\n".join(lines))
-    legend = t(lang, "legend_day")
-    if any(r["name"] in stars for r in rows):
-        legend += f" · * = {t(lang, 'your_list')}"
-    return "<pre>" + esc("\n\n".join(cards)) + "</pre>\n" + f"<i>{legend}</i>"
+    return "\n\n".join(card(all_rows, r, i, lang, stars) for i, r in enumerate(rows, 1))
 
 
 def highlights(rows, lang):
@@ -440,15 +442,10 @@ def today_message(all_rows, today, lang="en", stars=()):
     if not rows:
         last = max(r["date"] for r in all_rows)
         return t(lang, "no_today").format(d=nice_date(today, lang), last=nice_date(last, lang))
-    held = {r["name"] for r in rows}
-    others = [n for n in auctioneer_names(all_rows) if n not in held]
-    others.sort(key=lambda n: (n not in stars, n.lower()))  # shortlist first
     L = [t(lang, "today_title").format(d=nice_date(today, lang)), "",
          highlights(rows, lang), "",
-         t(lang, "today_sub").format(n=len(rows)),
+         t(lang, "today_sub").format(n=len(rows)), "",
          auction_table(all_rows, today, lang, stars)]
-    if others:
-        L += ["", t(lang, "no_auction_list") + " " + "  ·  ".join(("⭐ " if n in stars else "") + esc(short(n)) for n in others)]
     return "\n".join(L)
 
 
@@ -637,19 +634,9 @@ def latest_message(all_rows, names, lang="en", stars=(), everyone=False):
         if r["name"] in names:
             last[r["name"]] = r
     rows = sorted(last.values(), key=lambda r: (r["date"], r["avgprice"]), reverse=True)
-    head1, head2 = ("Lots", "Arrived", "Sold"), ("Max", "Min", "Avg")
-    cards = []
-    for i, r in enumerate(rows, 1):
-        d = datetime.strptime(r["date"], "%Y-%m-%d").strftime("%d-%m-%Y")
-        v1 = (n0(r["no_of_lots"]), n0(r["total_qty_arrived"]), n0(r["qty_sold"]))
-        v2 = (n0(r["maxprice"]), n0(r["minprice"]), n0(r["avgprice"]))
-        line = lambda xs: "   " + "".join(f"{x:>9}" for x in xs)
-        cards.append("\n".join([
-            f"{i}. {d}  {short(r['name'])}{' *' if r['name'] in stars and everyone else ''}",
-            line(head1), line(v1), line(head2), line(v2),
-        ]))
     title = t(lang, "latest_all" if everyone else "latest_mine")
-    return "\n".join([title, "<pre>" + esc("\n\n".join(cards)) + "</pre>", f"<i>{t(lang, 'latest_legend')}</i>"])
+    cards = [card(all_rows, r, i, lang, stars, show_date=True) for i, r in enumerate(rows, 1)]
+    return title + "\n\n" + "\n\n".join(cards)
 
 
 def dashboard_json(all_rows):
