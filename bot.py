@@ -64,11 +64,16 @@ def telegram(method, timeout=30, **params):
     token = os.environ["TELEGRAM_BOT_TOKEN"]
     url = f"https://api.telegram.org/bot{token}/{method}"
     data = urllib.parse.urlencode(params).encode()
-    try:
-        with urllib.request.urlopen(urllib.request.Request(url, data=data), timeout=timeout) as r:
-            return json.load(r)
-    except urllib.error.HTTPError as e:  # Telegram explains errors in the body
-        return json.load(e)
+    for attempt in range(3):  # retry when the connection drops
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, data=data), timeout=timeout) as r:
+                return json.load(r)
+        except urllib.error.HTTPError as e:  # Telegram explains errors in the body
+            return json.load(e)
+        except OSError:
+            if attempt == 2:
+                raise
+            time.sleep(3)
 
 
 def split_message(text, limit=4000):
