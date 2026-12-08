@@ -14,6 +14,10 @@ Spices Board of India, sent to Telegram, plus a dashboard. Free to run.
 - **Instant replies:** the bot stays connected and answers at once. Tap **☰ Menu** for
   every option, or type: `/today` (today's auctions only) `/latest` (last auction day in full)
   `/week` `/month` `/year` `/from 01-11-2026 30-11-2026` `/report` `/report 365` `/help`
+- **🗓 Next auctions:** `/next` (or ☰ Menu → 🗓 Next auctions) shows the next auction of
+  every auctioneer from the Spices Board schedule (published 2–3 days ahead): date, session
+  time (morning 9:30 AM – 1:30 PM, afternoon 1:30 PM – 5:30 PM IST) and how soon. Each
+  auctioneer's page also shows its next auction.
 - **⭐ Auctioneers:** tap a name to see its last 10 / 25 / 50 auctions in a table
   (lots, sold %, average and highest price) and how it compares with the market.
   Your ⭐ shortlist (starts with MAS, KCPMC and Spice More, Kumily) is shown first and
