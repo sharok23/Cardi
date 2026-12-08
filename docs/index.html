@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cardamom Auction Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<style>
+  .viz-root {
+    color-scheme: light;
+    --surface-0: #f6f6f4; --surface-1: #ffffff; --border: #e3e3e0;
+    --text-primary: #191919; --text-secondary: #666666; --grid: #ececea;
+    --series-1: #257de0; --series-2: #f47230; --accent: #008a17;
+  }
+  @media (prefers-color-scheme: dark) {
+    .viz-root {
+      color-scheme: dark;
+      --surface-0: #111111; --surface-1: #191919; --border: #2e2e2e;
+      --text-primary: #efefef; --text-secondary: #9c9c9c; --grid: #2a2a2a;
+      --series-1: #338ced; --series-2: #e76624; --accent: #0aac23;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .viz-root { background: var(--surface-0); color: var(--text-primary); min-height: 100vh; padding: 20px; }
+  .wrap { max-width: 1150px; margin: 0 auto; }
+  h1 { font-size: 22px; margin: 0 0 2px; }
+  .sub { color: var(--text-secondary); margin: 0 0 16px; }
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 16px; }
+  .filters button, .filters select, .filters input {
+    font: inherit; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--surface-1); color: var(--text-primary); cursor: pointer;
+  }
+  .filters button.on { background: var(--series-1); border-color: var(--series-1); color: #fff; }
+  .filters .gap { flex: 1; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .tile, .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+  .tile .k { color: var(--text-secondary); font-size: 12px; }
+  .tile .v { font-size: 22px; font-weight: 650; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .tile .n { color: var(--text-secondary); font-size: 12px; margin-top: 2px; }
+  .card { margin-bottom: 16px; }
+  .card h2 { font-size: 15px; margin: 0 0 4px; }
+  .card .hint { color: var(--text-secondary); font-size: 12px; margin: 0 0 10px; }
+  .chart { position: relative; height: 320px; }
+  .legend { display: flex; gap: 16px; font-size: 12px; color: var(--text-secondary); margin-bottom: 6px; }
+  .legend i { display: inline-block; width: 14px; height: 2px; vertical-align: middle; margin-right: 6px; }
+  .tablewrap { overflow-x: auto; max-height: 520px; overflow-y: auto; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { padding: 7px 8px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
+  th:first-child, td:first-child, th.l, td.l { text-align: left; }
+  th { position: sticky; top: 0; background: var(--surface-1); color: var(--text-secondary); font-weight: 600; font-size: 12px; cursor: pointer; user-select: none; }
+  th.sorted::after { content: " ▾"; }
+  th.sorted.asc::after { content: " ▴"; }
+  tr:hover td { background: var(--surface-0); }
+  .best { color: var(--accent); font-weight: 650; }
+  .err { padding: 40px; text-align: center; color: var(--text-secondary); }
+</style>
+</head>
+<body>
+<div class="viz-root">
+<div class="wrap">
+  <h1>Cardamom e-auction dashboard</h1>
+  <p class="sub">Small cardamom auctions at Puttady and Bodinayakanur · Source: Spices Board of India · <span id="updated"></span></p>
+
+  <div class="filters">
+    <span id="ranges"></span>
+    <input type="date" id="from" aria-label="From date"> → <input type="date" id="to" aria-label="To date">
+    <span class="gap"></span>
+    <select id="who" aria-label="Auctioneer"><option value="">All auctioneers</option></select>
+  </div>
+
+  <div class="tiles" id="tiles"></div>
+
+  <div class="card">
+    <h2>Price over time</h2>
+    <p class="hint" id="trendHint"></p>
+    <div class="legend"><span><i style="background:var(--series-1)"></i>Average price (₹/kg)</span><span><i style="background:var(--series-2)"></i>Highest price (₹/kg)</span></div>
+    <div class="chart"><canvas id="trend"></canvas></div>
+  </div>
+
+  <div class="card">
+    <h2>Auctioneers by average price</h2>
+    <p class="hint">Average price weighted by kg sold, for the selected dates.</p>
+    <div class="chart" id="barsBox"><canvas id="bars"></canvas></div>
+  </div>
+
+  <div class="card">
+    <h2>Auctioneer report card</h2>
+    <p class="hint">“Top price” and “Best avg”: how many auction days this auctioneer beat the other auction of the day. Click a heading to sort.</p>
+    <div class="tablewrap"><table id="card"></table></div>
+  </div>
+
+  <div class="card">
+    <h2>All auctions</h2>
+    <p class="hint">Newest first. Click a heading to sort.</p>
+    <div class="tablewrap"><table id="list"></table></div>
+  </div>
+</div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const rs = x => "₹" + Math.round(x).toLocaleString("en-IN");
+const n0 = x => Math.round(x).toLocaleString("en-IN");
+const css = v => getComputedStyle(document.querySelector(".viz-root")).getPropertyValue(v).trim();
+const fmtDate = d => new Date(d + "T00:00Z").toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" });
+const addDays = (d, n) => { const x = new Date(d + "T00:00Z"); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+
+let ALL = [], LATEST, trendChart, barChart;
+const RANGES = [["7 days", 7], ["30 days", 30], ["90 days", 90], ["1 year", 365], ["3 years", 1095], ["All", 0]];
+
+function wavg(rows) {
+  const s = rows.reduce((a, r) => a + r.sold, 0);
+  return s ? rows.reduce((a, r) => a + r.avg * r.sold, 0) / s : 0;
+}
+function soldPct(rows) {
+  const a = rows.reduce((t, r) => t + r.arrived, 0);
+  return a ? 100 * rows.reduce((t, r) => t + r.sold, 0) / a : 0;
+}
+
+fetch("data.json?" + Date.now()).then(r => r.json()).then(d => {
+  ALL = d.rows.map(r => ({ date: r[0], name: r[1], lots: r[2], arrived: r[3], sold: r[4], max: r[5], avg: r[6], min: r[7] }));
+  LATEST = d.updated;
+  $("updated").textContent = "latest auction " + fmtDate(LATEST);
+  [...new Set(ALL.map(r => r.name))].sort().forEach(n => $("who").add(new Option(n, n)));
+  $("ranges").innerHTML = RANGES.map(([l, n]) => `<button data-n="${n}">${l}</button>`).join(" ");
+  $("ranges").onclick = e => { if (e.target.dataset.n) setRange(+e.target.dataset.n); };
+  $("from").onchange = $("to").onchange = () => { markRange(null); render(); };
+  $("who").onchange = render;
+  setRange(90);
+}).catch(() => { document.querySelector(".wrap").innerHTML = '<div class="err">Could not load data.json. The bot writes it on its next run.</div>'; });
+
+function markRange(n) {
+  document.querySelectorAll("#ranges button").forEach(b => b.classList.toggle("on", +b.dataset.n === n));
+}
+function setRange(n) {
+  $("to").value = LATEST;
+  $("from").value = n ? addDays(LATEST, -(n - 1)) : ALL[0].date;
+  markRange(n);
+  render();
+}
+
+function render() {
+  const from = $("from").value, to = $("to").value, who = $("who").value;
+  const inRange = ALL.filter(r => r.date >= from && r.date <= to);
+  const rows = who ? inRange.filter(r => r.name === who) : inRange;
+  tiles(rows, from, to, who);
+  trend(rows, from, to);
+  bars(inRange, who);
+  reportCard(inRange, who);
+  list(rows);
+}
+
+function tiles(rows, from, to, who) {
+  if (!rows.length) { $("tiles").innerHTML = '<div class="tile"><div class="k">No auctions in these dates</div></div>'; return; }
+  const days = new Set(rows.map(r => r.date)).size;
+  const top = rows.reduce((a, r) => r.max > a.max ? r : a);
+  const most = rows.reduce((a, r) => r.lots > a.lots ? r : a);
+  // compare with the same number of days just before
+  const span = Math.round((new Date(to) - new Date(from)) / 864e5) + 1;
+  const prev = ALL.filter(r => r.date >= addDays(from, -span) && r.date < from && (!who || r.name === who));
+  const diff = prev.length ? wavg(rows) - wavg(prev) : null;
+  const t = [
+    ["Auctions", n0(rows.length), `${days} auction days`],
+    ["Lots", n0(rows.reduce((a, r) => a + r.lots, 0)), `Most: ${n0(most.lots)} · ${most.name}`],
+    ["Sold", n0(rows.reduce((a, r) => a + r.sold, 0)) + " kg", `${soldPct(rows).toFixed(0)}% of arrived`],
+    ["Average price", rs(wavg(rows)) + "/kg", diff === null ? "" : `${diff >= 0 ? "▲" : "▼"} ${rs(Math.abs(diff))} vs the ${span} days before`],
+    ["Highest price", rs(top.max) + "/kg", `${top.name} · ${fmtDate(top.date)}`],
+  ];
+  $("tiles").innerHTML = t.map(([k, v, n]) => `<div class="tile"><div class="k">${k}</div><div class="v">${v}</div><div class="n">${n}</div></div>`).join("");
+}
+
+function bucketKey(d, size) {
+  if (size === "day") return d;
+  if (size === "month") return d.slice(0, 7) + "-01";
+  const x = new Date(d + "T00:00Z"); x.setUTCDate(x.getUTCDate() - ((x.getUTCDay() + 6) % 7)); // Monday
+  return x.toISOString().slice(0, 10);
+}
+
+function trend(rows, from, to) {
+  const span = (new Date(to) - new Date(from)) / 864e5 + 1;
+  const size = span <= 120 ? "day" : span <= 1100 ? "week" : "month";
+  $("trendHint").textContent = { day: "One point per auction day.", week: "One point per week (average of the week, highest price of the week).", month: "One point per month (average of the month, highest price of the month)." }[size];
+  const g = new Map();
+  rows.forEach(r => { const k = bucketKey(r.date, size); (g.get(k) || g.set(k, []).get(k)).push(r); });
+  const keys = [...g.keys()].sort();
+  const label = k => size === "month" ? new Date(k + "T00:00Z").toLocaleDateString("en-IN", { month: "short", year: "numeric", timeZone: "UTC" }) : fmtDate(k);
+  const data = {
+    labels: keys.map(label),
+    datasets: [
+      { label: "Average price", data: keys.map(k => Math.round(wavg(g.get(k)))), borderColor: css("--series-1"), backgroundColor: css("--series-1") },
+      { label: "Highest price", data: keys.map(k => Math.max(...g.get(k).map(r => r.max))), borderColor: css("--series-2"), backgroundColor: css("--series-2") },
+    ],
+  };
+  data.datasets.forEach(s => Object.assign(s, { borderWidth: 2, pointRadius: keys.length > 60 ? 0 : 3, pointHoverRadius: 5, tension: 0.2 }));
+  const opts = baseOpts();
+  opts.interaction = { mode: "index", intersect: false };
+  opts.plugins.tooltip.callbacks = { label: c => ` ${c.dataset.label}: ${rs(c.parsed.y)}/kg` };
+  opts.scales.y.ticks.callback = v => rs(v);
+  if (trendChart) trendChart.destroy();
+  trendChart = new Chart($("trend"), { type: "line", data, options: opts });
+}
+
+function baseOpts() {
+  const grid = css("--grid"), txt = css("--text-secondary");
+  return {
+    responsive: true, maintainAspectRatio: false, animation: false,
+    plugins: { legend: { display: false }, tooltip: { callbacks: {} } },
+    scales: {
+      x: { grid: { display: false }, ticks: { color: txt, maxRotation: 0, autoSkipPadding: 16 } },
+      y: { grid: { color: grid }, border: { display: false }, ticks: { color: txt } },
+    },
+  };
+}
+
+function card(rows) {
+  const byDay = new Map(), out = new Map();
+  rows.forEach(r => (byDay.get(r.date) || byDay.set(r.date, []).get(r.date)).push(r));
+  const top = {}, best = {};
+  byDay.forEach(d => {
+    if (d.length < 2) return;
+    const a = d.reduce((x, r) => r.max > x.max ? r : x), b = d.reduce((x, r) => r.avg > x.avg ? r : x);
+    top[a.name] = (top[a.name] || 0) + 1; best[b.name] = (best[b.name] || 0) + 1;
+  });
+  rows.forEach(r => (out.get(r.name) || out.set(r.name, []).get(r.name)).push(r));
+  return [...out].map(([name, g]) => ({
+    name, auctions: g.length, lots: g.reduce((a, r) => a + r.lots, 0),
+    avgLots: g.reduce((a, r) => a + r.lots, 0) / g.length, sold: g.reduce((a, r) => a + r.sold, 0),
+    soldPct: soldPct(g), avg: wavg(g), max: Math.max(...g.map(r => r.max)),
+    top: top[name] || 0, best: best[name] || 0, last: g[g.length - 1].date,
+  })).sort((a, b) => b.avg - a.avg);
+}
+
+function bars(rows, who) {
+  const c = card(rows);
+  $("barsBox").style.height = Math.max(160, c.length * 30 + 40) + "px";
+  const s1 = css("--series-1");
+  const data = {
+    labels: c.map(x => x.name),
+    datasets: [{ data: c.map(x => Math.round(x.avg)), backgroundColor: c.map(x => !who || x.name === who ? s1 : s1 + "55"), borderRadius: 4, barThickness: 18 }],
+  };
+  const opts = baseOpts();
+  opts.indexAxis = "y";
+  opts.scales.x = { grid: { color: css("--grid") }, border: { display: false }, ticks: { color: css("--text-secondary"), callback: v => rs(v) }, beginAtZero: false,
+    min: c.length ? Math.floor(Math.min(...c.map(x => x.avg)) * 0.9 / 100) * 100 : 0 };
+  opts.scales.y = { grid: { display: false }, ticks: { color: css("--text-primary") } };
+  opts.plugins.tooltip.callbacks = { label: ctx => { const x = c[ctx.dataIndex]; return [` Avg ${rs(x.avg)}/kg`, ` ${x.auctions} auctions · ${n0(x.lots)} lots`]; } };
+  if (barChart) barChart.destroy();
+  barChart = new Chart($("bars"), { type: "bar", data, options: opts });
+}
+
+function sortable(table, cols, rows, defaultKey, desc = true) {
+  let key = defaultKey, dir = desc ? -1 : 1;
+  const draw = () => {
+    const sorted = [...rows].sort((a, b) => (a[key] > b[key] ? 1 : a[key] < b[key] ? -1 : 0) * dir);
+    table.innerHTML = "<thead><tr>" + cols.map(c => `<th data-k="${c.k}" class="${c.l ? "l" : ""} ${c.k === key ? "sorted" + (dir > 0 ? " asc" : "") : ""}">${c.t}</th>`).join("") + "</tr></thead><tbody>" +
+      sorted.map(r => "<tr>" + cols.map(c => `<td class="${c.l ? "l" : ""} ${c.best && r[c.k] === Math.max(...rows.map(x => x[c.k])) ? "best" : ""}">${c.f ? c.f(r[c.k]) : r[c.k]}</td>`).join("") + "</tr>").join("") + "</tbody>";
+    table.querySelectorAll("th").forEach(th => th.onclick = () => { if (key === th.dataset.k) dir = -dir; else { key = th.dataset.k; dir = -1; } draw(); });
+  };
+  draw();
+}
+
+function reportCard(rows, who) {
+  const c = card(rows).filter(x => !who || x.name === who);
+  sortable($("card"), [
+    { k: "name", t: "Auctioneer", l: 1 }, { k: "avg", t: "Avg price", f: rs, best: 1 }, { k: "max", t: "Best max", f: rs, best: 1 },
+    { k: "auctions", t: "Auctions" }, { k: "avgLots", t: "Lots / auction", f: n0, best: 1 }, { k: "lots", t: "Total lots", f: n0, best: 1 },
+    { k: "sold", t: "Kg sold", f: n0 }, { k: "soldPct", t: "Sold %", f: v => v.toFixed(0) + "%" },
+    { k: "top", t: "Top price ×", best: 1 }, { k: "best", t: "Best avg ×", best: 1 }, { k: "last", t: "Last auction", f: fmtDate },
+  ], c, "avg");
+}
+
+function list(rows) {
+  const r = rows.slice(-500).map(x => ({ ...x, pct: x.arrived ? 100 * x.sold / x.arrived : 0 }));
+  sortable($("list"), [
+    { k: "date", t: "Date", f: fmtDate, l: 1 }, { k: "name", t: "Auctioneer", l: 1 }, { k: "lots", t: "Lots", f: n0 },
+    { k: "arrived", t: "Arrived kg", f: n0 }, { k: "sold", t: "Sold kg", f: n0 }, { k: "pct", t: "Sold %", f: v => v.toFixed(0) + "%" },
+    { k: "max", t: "Max", f: rs }, { k: "avg", t: "Avg", f: rs }, { k: "min", t: "Min", f: rs },
+  ], r, "date");
+}
+</script>
+</body>
+</html>

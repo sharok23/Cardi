@@ -1,0 +1,429 @@
+"""Read the Spices Board small cardamom e-auction data and work out summaries."""
+import json
+import re
+import urllib.request
+from collections import defaultdict
+from datetime import date, datetime, timedelta
+
+PAGE = "https://www.indianspices.com/marketing/price/domestic/daily-price-small.html"
+UA = {"User-Agent": "Mozilla/5.0 (cardamom-auction-bot)"}
+NUM_FIELDS = ["no_of_lots", "total_qty_arrived", "qty_sold", "maxprice", "avgprice", "minprice"]
+
+
+def _num(x):
+    # The site has stray tabs inside numbers, e.g. "4111\t.00"
+    s = re.sub(r"[^0-9.]", "", str(x or ""))
+    try:
+        return float(s)
+    except ValueError:
+        return 0.0
+
+
+def short_name(name):
+    n = re.sub(r"\s+", " ", name).strip()
+    n = re.sub(r"(?i)\b(private limited|pvt\.? ltd\.?|limited|ltd\.?|coltd|company)\b", "", n)
+    n = re.sub(r"\s*,\s*", ", ", n).strip(" ,")
+    n = re.sub(r"\s+", " ", n)
+    n = n.title().replace("&", " & ").replace("Mktg.India", "Mktg India").replace("Dist.", "Dist. ")
+    n = re.sub(r"\s+", " ", n)
+    for word, fix in {"And": "and", "Of": "of", "The ": "The ", "Co-Operative": "Co-op"}.items():
+        n = re.sub(rf"(?<!^){re.escape(word)}\b", fix, n)
+    return re.sub(r"\bRns\b", "RNS", n)
+
+
+def fetch():
+    req = urllib.request.Request(PAGE, headers=UA)
+    html = urllib.request.urlopen(req, timeout=90).read().decode("utf-8", "replace")
+    m = re.search(r"auction_array1\s*=\s*(\[.*?\]);", html, re.S)
+    if not m:
+        raise RuntimeError("Auction data not found: the Spices Board page layout may have changed")
+    rows = []
+    for r in json.loads(m.group(1)):
+        row = {"id": r["id"], "date": r["auction_date"], "name": short_name(r["auctioneer"])}
+        row.update({f: _num(r.get(f)) for f in NUM_FIELDS})
+        # Skip rows the Spices Board posted with a missing price (they reappear once fixed)
+        if row["avgprice"] <= 0 or row["maxprice"] <= 0:
+            continue
+        # A few rows have sold > arrived (typing mistakes): cap sold at arrived
+        if row["total_qty_arrived"] and row["qty_sold"] > row["total_qty_arrived"]:
+            row["qty_sold"] = row["total_qty_arrived"]
+        rows.append(row)
+    rows.sort(key=lambda r: (r["date"], int(r["id"])))
+    return rows
+
+
+# ---------- language ----------
+# Auctioneer names stay in English (they are proper names); everything else is translated.
+
+T = {
+    "en": {
+        "day_title": "🟢 <b>Cardamom auction – {d}</b>",
+        "market": "📊 <b>Market today</b> (prices in ₹/kg)",
+        "lots": "Lots", "arrived": "Arrived kg", "sold_kg": "Sold kg", "sold_pct": "Sold %",
+        "avg": "Avg/kg", "max": "Max/kg", "min": "Min/kg",
+        "vs_day": "vs {d}", "vs_last": "vs its last",
+        "top": "🏆 <b>Top of the day</b>",
+        "most_lots": "📦 Most lots", "highest": "🔝 Highest price", "best_avg": "⭐ Best average",
+        "all": "📋 <b>All auctions</b> (prices in ₹/kg)",
+        "alert_title": "🚨 <b>Price alert – {d}</b>",
+        "above": "above", "below": "below",
+        "period_none": "No auctions in this period.",
+        "auctions": "Auctions", "days": "Days", "mkt_avg": "Avg/kg",
+        "vs_before": "vs {n} days before",
+        "highlights": "🏆 <b>Highlights</b>",
+        "best_single": "⭐ Best single avg", "lowest": "🔻 Lowest avg",
+        "ranking": "📋 <b>Auctioneers by average price</b>",
+        "rank_head": ("#", "Avg", "Lots", "Auc"),
+        "report_title": "🏅 <b>Auctioneer report card – last {n} days</b>",
+        "price_tbl": "💰 <b>Prices</b>",
+        "price_head": ("#", "Avg", "Max", "Top", "Best"),
+        "vol_tbl": "📦 <b>Volume</b>",
+        "vol_head": ("#", "Auc", "Lots/auc", "Sold%"),
+        "legend_rank": "Prices in ₹/kg · Auc = auctions",
+        "legend_price": "Prices in ₹/kg · Top = days with the highest price · Best = days with the best average",
+        "legend_vol": "Auc = auctions · Lots/auc = lots per auction",
+        "names": "<b>Auctioneers</b>",
+        "titles": {"week": "Last 7 days", "month": "Last 30 days", "year": "Last 365 days", "custom": "Your period"},
+        "months": "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(),
+        "bad_dates": "Please write dates like: /from 01-11-2026 30-11-2026",
+        "lang_set": "✅ Language: English",
+        "help": (
+            "🤖 <b>Cardamom auction bot</b>\n\n"
+            "/today – latest auction day\n"
+            "/week – last 7 days\n"
+            "/month – last 30 days\n"
+            "/year – last 365 days\n"
+            "/from 01-11-2026 30-11-2026 – any dates\n"
+            "/report – auctioneer report card (last 90 days)\n"
+            "/report 365 – report card for any number of days\n"
+            "/malayalam – മലയാളത്തിൽ കാണാൻ\n"
+            "/help – this list"
+        ),
+    },
+    "ml": {
+        "day_title": "🟢 <b>ഏലം ലേലം – {d}</b>",
+        "market": "📊 <b>ഇന്നത്തെ വിപണി</b> (വില ₹/കി.ഗ്രാം)",
+        "lots": "ലോട്ട്", "arrived": "എത്തിയ കി.ഗ്രാം", "sold_kg": "വിറ്റ കി.ഗ്രാം", "sold_pct": "വിറ്റ %",
+        "avg": "ശരാശരി ₹/കി.ഗ്രാം", "max": "കൂടിയ വില", "min": "കുറഞ്ഞ വില",
+        "vs_day": "{d}-നെക്കാൾ", "vs_last": "മുൻ ലേലത്തെക്കാൾ",
+        "top": "🏆 <b>ഇന്നത്തെ മുന്നിൽ</b>",
+        "most_lots": "📦 കൂടുതൽ ലോട്ട്", "highest": "🔝 കൂടിയ വില", "best_avg": "⭐ മികച്ച ശരാശരി",
+        "all": "📋 <b>എല്ലാ ലേലങ്ങളും</b> (വില ₹/കി.ഗ്രാം)",
+        "alert_title": "🚨 <b>വില മുന്നറിയിപ്പ് – {d}</b>",
+        "above": "ന് മുകളിൽ", "below": "ന് താഴെ",
+        "period_none": "ഈ കാലയളവിൽ ലേലമില്ല.",
+        "auctions": "ലേലങ്ങൾ", "days": "ദിവസങ്ങൾ", "mkt_avg": "ശരാശരി ₹/കി.ഗ്രാം",
+        "vs_before": "മുൻപത്തെ {n} ദിവസത്തെക്കാൾ",
+        "highlights": "🏆 <b>പ്രധാനം</b>",
+        "best_single": "⭐ മികച്ച ശരാശരി", "lowest": "🔻 കുറഞ്ഞ ശരാശരി",
+        "ranking": "📋 <b>ശരാശരി വില പ്രകാരം ലേലക്കാർ</b>",
+        "rank_head": ("#", "Avg", "Lots", "Auc"),
+        "report_title": "🏅 <b>ലേലക്കാരുടെ റിപ്പോർട്ട് – കഴിഞ്ഞ {n} ദിവസം</b>",
+        "price_tbl": "💰 <b>വില</b>",
+        "price_head": ("#", "Avg", "Max", "Top", "Best"),
+        "vol_tbl": "📦 <b>അളവ്</b>",
+        "vol_head": ("#", "Auc", "Lots/auc", "Sold%"),
+        "legend_rank": "വില ₹/കി.ഗ്രാം · Avg = ശരാശരി വില · Lots = ലോട്ടുകൾ · Auc = ലേലങ്ങൾ",
+        "legend_price": "Avg = ശരാശരി · Max = കൂടിയ വില · Top = ഏറ്റവും കൂടിയ വില കിട്ടിയ ദിവസങ്ങൾ · Best = മികച്ച ശരാശരി കിട്ടിയ ദിവസങ്ങൾ",
+        "legend_vol": "Auc = ലേലങ്ങൾ · Lots/auc = ഒരു ലേലത്തിലെ ലോട്ട് · Sold% = വിറ്റ ശതമാനം",
+        "names": "<b>ലേലക്കാർ</b>",
+        "titles": {"week": "കഴിഞ്ഞ 7 ദിവസം", "month": "കഴിഞ്ഞ 30 ദിവസം", "year": "കഴിഞ്ഞ 365 ദിവസം", "custom": "നിങ്ങളുടെ കാലയളവ്"},
+        "months": "ജനു ഫെബ്രു മാർച്ച് ഏപ്രി മേയ് ജൂൺ ജൂലൈ ഓഗ സെപ്റ്റ ഒക്ടോ നവം ഡിസം".split(),
+        "bad_dates": "തീയതി ഇങ്ങനെ എഴുതുക: /from 01-11-2026 30-11-2026",
+        "lang_set": "✅ ഭാഷ: മലയാളം",
+        "help": (
+            "🤖 <b>ഏലം ലേലം ബോട്ട്</b>\n\n"
+            "/today – അവസാന ലേല ദിവസം\n"
+            "/week – കഴിഞ്ഞ 7 ദിവസം\n"
+            "/month – കഴിഞ്ഞ 30 ദിവസം\n"
+            "/year – കഴിഞ്ഞ 365 ദിവസം\n"
+            "/from 01-11-2026 30-11-2026 – ഏത് തീയതിയും\n"
+            "/report – ലേലക്കാരുടെ റിപ്പോർട്ട് (90 ദിവസം)\n"
+            "/report 365 – എത്ര ദിവസത്തെയും റിപ്പോർട്ട്\n"
+            "/english – Show in English\n"
+            "/help – ഈ പട്ടിക"
+        ),
+    },
+}
+
+
+def t(lang, key):
+    return T.get(lang, T["en"])[key]
+
+
+# ---------- helpers ----------
+
+def rs(x):
+    return f"₹{x:,.0f}"
+
+
+def kg(x):
+    return f"{x:,.0f} kg"
+
+
+def n0(x):
+    return f"{x:,.0f}"
+
+
+def esc(s):
+    return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def nice_date(d, lang="en", year=True):
+    x = datetime.strptime(d, "%Y-%m-%d")
+    s = f"{x.day:02d} {t(lang, 'months')[x.month - 1]}"
+    return f"{s} {x.year}" if year else s
+
+
+def wavg(rows):
+    """Market average price, weighted by kg sold."""
+    sold = sum(r["qty_sold"] for r in rows)
+    return sum(r["avgprice"] * r["qty_sold"] for r in rows) / sold if sold else 0.0
+
+
+def sold_pct(rows):
+    arrived = sum(r["total_qty_arrived"] for r in rows)
+    return 100 * sum(r["qty_sold"] for r in rows) / arrived if arrived else 0.0
+
+
+def change(diff):
+    """Price change for inside a table (plain ASCII so columns stay aligned)."""
+    if abs(diff) < 0.5:
+        return "0"
+    return f"{'+' if diff > 0 else '-'}{abs(diff):,.0f}"
+
+
+def arrow(diff):
+    if abs(diff) < 0.5:
+        return "➖ 0"
+    return f"{'▲' if diff > 0 else '▼'} {rs(abs(diff))}"
+
+
+def in_range(rows, start, end):
+    return [r for r in rows if start <= r["date"] <= end]
+
+
+# ---------- tables ----------
+# Telegram shows <pre> text in a monospace font, so padded columns line up.
+# Malayalam letters are not fixed-width, so labels go at the END of each line
+# (after the numbers) in Malayalam; in English they go first.
+
+def kv_table(pairs, lang):
+    """Two-column table: label + value, one pair per line."""
+    if lang == "en":
+        w = max(len(k) for k, _ in pairs)
+        lines = [f"{k:<{w}}  {v:>9}" for k, v in pairs]
+    else:
+        lines = [f"{v:>9}  {k}" for k, v in pairs]
+    return "<pre>" + esc("\n".join(lines)) + "</pre>"
+
+
+def grid(labels, columns, lang):
+    """Rows = metrics (labels), columns = auctions (#1, #2, ...)."""
+    widths = [max(len(c[0]), *(len(v) for v in c[1:])) for c in columns]
+    head = "  ".join(f"{c[0]:>{w}}" for c, w in zip(columns, widths))
+    body = ["  ".join(f"{c[i]:>{w}}" for c, w in zip(columns, widths)) for i in range(1, len(columns[0]))]
+    if lang == "en":
+        lw = max(len(x) for x in labels)
+        lines = [" " * lw + "  " + head] + [f"{l:<{lw}}  {b}" for l, b in zip(labels, body)]
+    else:
+        lines = [head] + [f"{b}  {l}" for l, b in zip(labels, body)]
+    return "<pre>" + esc("\n".join(lines)) + "</pre>"
+
+
+def row_table(head, rows):
+    """Ordinary table: header row + data rows, all ASCII."""
+    cols = list(zip(head, *rows))
+    widths = [max(len(x) for x in c) for c in cols]
+    lines = ["  ".join(f"{x:>{w}}" for x, w in zip(r, widths)) for r in [head, *rows]]
+    return "<pre>" + esc("\n".join(lines)) + "</pre>"
+
+
+def name_list(names):
+    return "\n".join(f"<b>#{i}</b> {esc(n)}" for i, n in enumerate(names, 1))
+
+
+# ---------- daily message ----------
+
+def day_message(all_rows, day, lang="en"):
+    rows = [r for r in all_rows if r["date"] == day]
+    earlier = [r for r in all_rows if r["date"] < day]
+    prev_day = max((r["date"] for r in earlier), default=None)
+    prev_rows = [r for r in earlier if r["date"] == prev_day]
+
+    most = max(rows, key=lambda r: r["no_of_lots"])
+    top = max(rows, key=lambda r: r["maxprice"])
+    best = max(rows, key=lambda r: r["avgprice"])
+    mkt = wavg(rows)
+
+    L = [t(lang, "day_title").format(d=nice_date(day, lang)), ""]
+
+    L.append(t(lang, "market"))
+    pairs = [
+        (t(lang, "lots"), n0(sum(r["no_of_lots"] for r in rows))),
+        (t(lang, "arrived"), n0(sum(r["total_qty_arrived"] for r in rows))),
+        (t(lang, "sold_kg"), n0(sum(r["qty_sold"] for r in rows))),
+        (t(lang, "sold_pct"), f"{sold_pct(rows):.0f}%"),
+        (t(lang, "avg"), n0(mkt)),
+    ]
+    if prev_rows:
+        pairs.append((t(lang, "vs_day").format(d=nice_date(prev_day, lang, year=False)), change(mkt - wavg(prev_rows))))
+    L.append(kv_table(pairs, lang))
+    L.append("")
+
+    L.append(t(lang, "top"))
+    L.append(f"{t(lang, 'most_lots')}: <b>{n0(most['no_of_lots'])}</b> – {esc(most['name'])}")
+    L.append(f"{t(lang, 'highest')}: <b>{rs(top['maxprice'])}</b> – {esc(top['name'])}")
+    L.append(f"{t(lang, 'best_avg')}: <b>{rs(best['avgprice'])}</b> – {esc(best['name'])}")
+    L.append("")
+
+    L.append(t(lang, "all"))
+    ordered = sorted(rows, key=lambda r: -r["avgprice"])
+    L.append(name_list([r["name"] for r in ordered]))
+    labels = [t(lang, k) for k in ("lots", "arrived", "sold_kg", "sold_pct", "avg", "max", "min", "vs_last")]
+    cols = []
+    for i, r in enumerate(ordered, 1):
+        last = [e for e in earlier if e["name"] == r["name"]]
+        pct = 100 * r["qty_sold"] / r["total_qty_arrived"] if r["total_qty_arrived"] else 0
+        cols.append([
+            f"#{i}", n0(r["no_of_lots"]), n0(r["total_qty_arrived"]), n0(r["qty_sold"]), f"{pct:.0f}%",
+            n0(r["avgprice"]), n0(r["maxprice"]), n0(r["minprice"]),
+            change(r["avgprice"] - last[-1]["avgprice"]) if last else "-",
+        ])
+    for k in range(0, len(cols), 3):  # 3 auctions per table so it fits a phone screen
+        L.append(grid(labels, cols[k:k + 3], lang))
+    return "\n".join(L)
+
+
+def alert_message(all_rows, day, above, below, lang="en"):
+    rows = [r for r in all_rows if r["date"] == day]
+    hits = []
+    for r in rows:
+        if above and r["avgprice"] >= above:
+            hits.append(f"🔺 {esc(r['name'])}: {rs(r['avgprice'])} ({rs(above)} {t(lang, 'above')})")
+        if below and r["avgprice"] <= below:
+            hits.append(f"🔻 {esc(r['name'])}: {rs(r['avgprice'])} ({rs(below)} {t(lang, 'below')})")
+    if not hits:
+        return None
+    return t(lang, "alert_title").format(d=nice_date(day, lang)) + "\n" + "\n".join(hits)
+
+
+# ---------- period summary and report card ----------
+
+def by_auctioneer(rows):
+    groups = defaultdict(list)
+    for r in rows:
+        groups[r["name"]].append(r)
+    return groups
+
+
+def report_card(rows):
+    """Per auctioneer: auctions, lots, kg sold, avg price, how often top of the day."""
+    days = defaultdict(list)
+    for r in rows:
+        days[r["date"]].append(r)
+    top_max = defaultdict(int)
+    top_avg = defaultdict(int)
+    for drows in days.values():
+        if len(drows) < 2:
+            continue
+        top_max[max(drows, key=lambda r: r["maxprice"])["name"]] += 1
+        top_avg[max(drows, key=lambda r: r["avgprice"])["name"]] += 1
+    card = []
+    for name, g in by_auctioneer(rows).items():
+        card.append({
+            "name": name,
+            "auctions": len(g),
+            "lots": sum(r["no_of_lots"] for r in g),
+            "avg_lots": sum(r["no_of_lots"] for r in g) / len(g),
+            "sold": sum(r["qty_sold"] for r in g),
+            "sold_pct": sold_pct(g),
+            "avg": wavg(g),
+            "max": max(r["maxprice"] for r in g),
+            "top_max": top_max[name],
+            "top_avg": top_avg[name],
+        })
+    card.sort(key=lambda c: -c["avg"])
+    return card
+
+
+def period_message(all_rows, start, end, title, lang="en"):
+    rows = in_range(all_rows, start, end)
+    title = t(lang, "titles").get(title, title)
+    head = f"📅 <b>{title}</b>\n{nice_date(start, lang)} → {nice_date(end, lang)}\n"
+    if not rows:
+        return head + "\n" + t(lang, "period_none")
+    days = sorted({r["date"] for r in rows})
+    top = max(rows, key=lambda r: r["maxprice"])
+    best = max(rows, key=lambda r: r["avgprice"])
+    most = max(rows, key=lambda r: r["no_of_lots"])
+    low = min(rows, key=lambda r: r["avgprice"])
+    L = [head]
+    pairs = [
+        (t(lang, "auctions"), str(len(rows))),
+        (t(lang, "days"), str(len(days))),
+        (t(lang, "lots"), n0(sum(r["no_of_lots"] for r in rows))),
+        (t(lang, "sold_kg"), n0(sum(r["qty_sold"] for r in rows))),
+        (t(lang, "sold_pct"), f"{sold_pct(rows):.0f}%"),
+        (t(lang, "mkt_avg"), n0(wavg(rows))),
+    ]
+    # compare with the same-length period just before
+    s, e = datetime.strptime(start, "%Y-%m-%d").date(), datetime.strptime(end, "%Y-%m-%d").date()
+    span = (e - s).days + 1
+    prev = in_range(all_rows, str(s - timedelta(days=span)), str(s - timedelta(days=1)))
+    if prev:
+        pairs.append((t(lang, "vs_before").format(n=span), change(wavg(rows) - wavg(prev))))
+    L.append(kv_table(pairs, lang))
+    L.append("")
+
+    def when(r):
+        return nice_date(r["date"], lang, year=False)
+
+    L.append(t(lang, "highlights"))
+    L.append(f"{t(lang, 'highest')}: <b>{rs(top['maxprice'])}</b> – {esc(top['name'])} ({when(top)})")
+    L.append(f"{t(lang, 'best_single')}: <b>{rs(best['avgprice'])}</b> – {esc(best['name'])} ({when(best)})")
+    L.append(f"{t(lang, 'most_lots')}: <b>{n0(most['no_of_lots'])}</b> – {esc(most['name'])} ({when(most)})")
+    L.append(f"{t(lang, 'lowest')}: <b>{rs(low['avgprice'])}</b> – {esc(low['name'])} ({when(low)})")
+    L.append("")
+
+    card = report_card(rows)[:12]
+    L.append(t(lang, "ranking"))
+    L.append(row_table(t(lang, "rank_head"),
+                       [(str(i), n0(c["avg"]), n0(c["lots"]), str(c["auctions"])) for i, c in enumerate(card, 1)]))
+    if t(lang, "legend_rank"):
+        L.append(f"<i>{t(lang, 'legend_rank')}</i>")
+    L.append(name_list([c["name"] for c in card]))
+    return "\n".join(L)
+
+
+def report_card_message(all_rows, days, lang="en"):
+    end = max(r["date"] for r in all_rows)
+    start = str(datetime.strptime(end, "%Y-%m-%d").date() - timedelta(days=days - 1))
+    rows = in_range(all_rows, start, end)
+    card = report_card(rows)
+    L = [t(lang, "report_title").format(n=days), f"{nice_date(start, lang)} → {nice_date(end, lang)}", ""]
+    L.append(t(lang, "price_tbl"))
+    L.append(row_table(t(lang, "price_head"),
+                       [(str(i), n0(c["avg"]), n0(c["max"]), str(c["top_max"]), str(c["top_avg"]))
+                        for i, c in enumerate(card, 1)]))
+    L.append(f"<i>{t(lang, 'legend_price')}</i>")
+    L.append("")
+    L.append(t(lang, "vol_tbl"))
+    L.append(row_table(t(lang, "vol_head"),
+                       [(str(i), str(c["auctions"]), f"{c['avg_lots']:.0f}", f"{c['sold_pct']:.0f}%")
+                        for i, c in enumerate(card, 1)]))
+    if t(lang, "legend_vol"):
+        L.append(f"<i>{t(lang, 'legend_vol')}</i>")
+    L.append("")
+    L.append(t(lang, "names"))
+    L.append(name_list([c["name"] for c in card]))
+    return "\n".join(L)
+
+
+def dashboard_json(all_rows):
+    cols = ["date", "name", "no_of_lots", "total_qty_arrived", "qty_sold", "maxprice", "avgprice", "minprice"]
+    return {
+        "updated": max(r["date"] for r in all_rows),
+        "columns": cols,
+        "rows": [[r[c] for c in cols] for r in all_rows],
+    }
