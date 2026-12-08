@@ -74,13 +74,13 @@
   <div class="card">
     <h2>Price over time</h2>
     <p class="hint" id="trendHint"></p>
-    <div class="legend"><span><i style="background:var(--series-1)"></i>Average price (₹/kg)</span><span><i style="background:var(--series-2)"></i>Highest price (₹/kg)</span></div>
+    <div class="legend"><span><i style="background:var(--series-1)"></i>Avg price (₹/kg)</span><span><i style="background:var(--series-2)"></i>Highest price (₹/kg)</span></div>
     <div class="chart"><canvas id="trend"></canvas></div>
   </div>
 
   <div class="card">
-    <h2>Auctioneers by average price</h2>
-    <p class="hint">Average price weighted by kg sold, for the selected dates.</p>
+    <h2>Auctioneers by avg price</h2>
+    <p class="hint">Avg price weighted by kg sold, for the selected dates.</p>
     <div class="chart" id="barsBox"><canvas id="bars"></canvas></div>
   </div>
 
@@ -164,7 +164,7 @@ function tiles(rows, from, to, who) {
     ["Auctions", n0(rows.length), `${days} auction days`],
     ["Lots", n0(rows.reduce((a, r) => a + r.lots, 0)), `Most: ${n0(most.lots)} · ${most.name}`],
     ["Sold", n0(rows.reduce((a, r) => a + r.sold, 0)) + " kg", `${soldPct(rows).toFixed(0)}% of arrived`],
-    ["Average price", rs(wavg(rows)) + "/kg", diff === null ? "" : `${diff >= 0 ? "▲" : "▼"} ${rs(Math.abs(diff))} vs the ${span} days before`],
+    ["Avg price", rs(wavg(rows)) + "/kg", diff === null ? "" : `${diff >= 0 ? "▲" : "▼"} ${rs(Math.abs(diff))} vs the ${span} days before`],
     ["Highest price", rs(top.max) + "/kg", `${top.name} · ${fmtDate(top.date)}`],
   ];
   $("tiles").innerHTML = t.map(([k, v, n]) => `<div class="tile"><div class="k">${k}</div><div class="v">${v}</div><div class="n">${n}</div></div>`).join("");
@@ -180,7 +180,7 @@ function bucketKey(d, size) {
 function trend(rows, from, to) {
   const span = (new Date(to) - new Date(from)) / 864e5 + 1;
   const size = span <= 120 ? "day" : span <= 1100 ? "week" : "month";
-  $("trendHint").textContent = { day: "One point per auction day.", week: "One point per week (average of the week, highest price of the week).", month: "One point per month (average of the month, highest price of the month)." }[size];
+  $("trendHint").textContent = { day: "One point per auction day.", week: "One point per week (avg of the week, highest price of the week).", month: "One point per month (avg of the month, highest price of the month)." }[size];
   const g = new Map();
   rows.forEach(r => { const k = bucketKey(r.date, size); (g.get(k) || g.set(k, []).get(k)).push(r); });
   const keys = [...g.keys()].sort();
@@ -188,7 +188,7 @@ function trend(rows, from, to) {
   const data = {
     labels: keys.map(label),
     datasets: [
-      { label: "Average price", data: keys.map(k => Math.round(wavg(g.get(k)))), borderColor: css("--series-1"), backgroundColor: css("--series-1") },
+      { label: "Avg price", data: keys.map(k => Math.round(wavg(g.get(k)))), borderColor: css("--series-1"), backgroundColor: css("--series-1") },
       { label: "Highest price", data: keys.map(k => Math.max(...g.get(k).map(r => r.max))), borderColor: css("--series-2"), backgroundColor: css("--series-2") },
     ],
   };
