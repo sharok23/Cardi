@@ -171,6 +171,12 @@ def answer(rows, text, state):
     if cmd == "/today":
         return A.today_message(rows, str(today), lang, stars(state)), None
     if cmd == "/latest":
+        everyone = (len(words) > 1 and words[1].lower() == "all") or not stars(state)
+        names = A.auctioneer_names(rows) if everyone else stars(state)
+        other = ("latest_btn_mine", "/latest") if everyone else ("latest_btn_all", "/latest all")
+        buttons = [[(A.t(lang, other[0]), "m:" + other[1])]] if stars(state) else None
+        return A.latest_message(rows, names, lang, stars(state), everyone), buttons
+    if cmd == "/day":
         return A.day_message(rows, latest, lang, stars(state)), None
     if key_of(text) in MENU_WORDS:
         return A.t(lang, "menu"), menu_buttons(lang)
