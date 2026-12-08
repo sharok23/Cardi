@@ -117,11 +117,11 @@ T = {
         "rank_head": ("#", "Avg", "Max", "Lots", "Sold%", "Auctions"),
         "report_title": "🏅 <b>Auctioneer report card – last {n} days</b>",
         "price_tbl": "💰 <b>Prices</b>",
-        "price_head": ("#", "Avg", "Max", "Top", "Best"),
+        "price_head": ("#", "Avg", "Max", "Top-days"),
         "vol_tbl": "📦 <b>Volume</b>",
         "vol_head": ("#", "Auc", "Lots/auc", "Sold%"),
         "legend_rank": "Prices in ₹/kg · best average first · Max = highest price in the period · Auctions = how many auctions it held",
-        "legend_price": "Prices in ₹/kg · Top = days with the highest price · Best = days with the best average",
+        "legend_price": "Prices in ₹/kg · Top-days = days it got the highest price of the day",
         "legend_vol": "Auc = auctions · Lots/auc = lots per auction",
         "names": "<b>Auctioneers</b>",
         "titles": {"week": "Last 7 days", "month": "Last 30 days", "year": "Last 365 days", "custom": "Your period"},
@@ -187,11 +187,11 @@ T = {
         "rank_head": ("#", "Avg", "Max", "Lots", "Sold%", "Auctions"),
         "report_title": "🏅 <b>ലേലക്കാരുടെ റിപ്പോർട്ട് – കഴിഞ്ഞ {n} ദിവസം</b>",
         "price_tbl": "💰 <b>വില</b>",
-        "price_head": ("#", "Avg", "Max", "Top", "Best"),
+        "price_head": ("#", "Avg", "Max", "Top-days"),
         "vol_tbl": "📦 <b>അളവ്</b>",
         "vol_head": ("#", "Auc", "Lots/auc", "Sold%"),
         "legend_rank": "വില ₹/കി.ഗ്രാം · Avg = ശരാശരി വില · Max = കൂടിയ വില · Lots = ലോട്ടുകൾ · Sold% = വിറ്റ % · Auctions = എത്ര ലേലം നടത്തി",
-        "legend_price": "Avg = ശരാശരി · Max = കൂടിയ വില · Top = ഏറ്റവും കൂടിയ വില കിട്ടിയ ദിവസങ്ങൾ · Best = മികച്ച ശരാശരി കിട്ടിയ ദിവസങ്ങൾ",
+        "legend_price": "വില ₹/കി.ഗ്രാം · Avg = ശരാശരി · Max = കൂടിയ വില · Top-days = ആ ദിവസത്തെ ഏറ്റവും കൂടിയ വില കിട്ടിയ ദിവസങ്ങൾ",
         "legend_vol": "Auc = ലേലങ്ങൾ · Lots/auc = ഒരു ലേലത്തിലെ ലോട്ട് · Sold% = വിറ്റ ശതമാനം",
         "names": "<b>ലേലക്കാർ</b>",
         "titles": {"week": "കഴിഞ്ഞ 7 ദിവസം", "month": "കഴിഞ്ഞ 30 ദിവസം", "year": "കഴിഞ്ഞ 365 ദിവസം", "custom": "നിങ്ങളുടെ കാലയളവ്"},
@@ -522,7 +522,7 @@ def report_card_message(all_rows, days, lang="en"):
     L = [t(lang, "report_title").format(n=days), f"{nice_date(start, lang)} → {nice_date(end, lang)}", ""]
     L.append(t(lang, "price_tbl"))
     L.append(row_table(t(lang, "price_head"),
-                       [(str(i), n0(c["avg"]), n0(c["max"]), str(c["top_max"]), str(c["top_avg"]))
+                       [(str(i), n0(c["avg"]), n0(c["max"]), str(c["top_max"]))
                         for i, c in enumerate(card, 1)]))
     L.append(f"<i>{t(lang, 'legend_price')}</i>")
     L.append("")
